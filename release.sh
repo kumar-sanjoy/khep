@@ -1,6 +1,20 @@
 #!/bin/bash
 set -e
 
+# Automatically increment the build number (the +N suffix) for every release.
+# Pass --no-bump to rebuild the current version without changing it.
+if [ "$1" != "--no-bump" ]; then
+  CURRENT_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+  VERSION_NAME="${CURRENT_VERSION%%+*}"
+  BUILD_NUMBER="${CURRENT_VERSION##*+}"
+  if [ "$BUILD_NUMBER" = "$CURRENT_VERSION" ] || ! [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+    BUILD_NUMBER=0
+  fi
+  NEW_VERSION="${VERSION_NAME}+$((BUILD_NUMBER + 1))"
+  perl -0pi -e "s/^version: .*/version: ${NEW_VERSION}/m" pubspec.yaml
+  echo "Bumped version: $CURRENT_VERSION -> $NEW_VERSION"
+fi
+
 VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
 
 if [ ! -f android/app/google-services.json ]; then
