@@ -5,6 +5,7 @@ import '../core/ledger_models.dart';
 import '../core/ledger_scope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/wave_header.dart';
+import '../widgets/default_time_picker_field.dart';
 
 class RecordClassPage extends StatefulWidget {
   final StudentLedgerSummary summary;
@@ -34,13 +35,13 @@ class _RecordClassPageState extends State<RecordClassPage> {
   final List<String> _subjects = [
     'Physics',
     'Chemistry',
+    'Math',
+    'Admission',
     'Mathematics',
     'Biology',
     'Higher Math',
   ];
-  final TextEditingController _topicsController = TextEditingController(
-    text: 'Topics covered: Electromagnetism, exercise solve',
-  );
+  final TextEditingController _topicsController = TextEditingController();
 
   int _bottomNavIndex = 0;
 
@@ -57,6 +58,13 @@ class _RecordClassPageState extends State<RecordClassPage> {
     _isPm = h24 >= 12;
     _hour12 = h24 % 12 == 0 ? 12 : h24 % 12;
     _minute = defaultMinutes % 60;
+    final defaultSubject = widget.summary.student.defaultSubject.trim();
+    if (defaultSubject.isNotEmpty) {
+      _selectedSubject = defaultSubject;
+      if (!_subjects.contains(defaultSubject)) {
+        _subjects.insert(0, defaultSubject);
+      }
+    }
   }
 
   @override
@@ -696,16 +704,17 @@ class _RecordClassPageState extends State<RecordClassPage> {
                         ],
                       ),
                       const Divider(height: 22, color: AppColors.divider),
-                      _buildDigitalWheelPicker(),
-                      const SizedBox(height: 6),
-                      const Center(
-                        child: Text(
-                          'Swipe up/down or tap hour/minute to type',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
+                      DefaultTimePickerField(
+                        initialMinutes: _startTotalMinutes,
+                        label: 'Class time',
+                        onChanged: (v) {
+                          final h24 = v ~/ 60;
+                          setState(() {
+                            _isPm = h24 >= 12;
+                            _hour12 = h24 % 12 == 0 ? 12 : h24 % 12;
+                            _minute = v % 60;
+                          });
+                        },
                       ),
                       const Divider(height: 22, color: AppColors.divider),
                       Row(

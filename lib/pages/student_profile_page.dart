@@ -5,6 +5,7 @@ import '../core/ledger_scope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/wave_header.dart';
 import '../widgets/default_time_picker_field.dart';
+import '../widgets/default_subject_field.dart';
 import 'record_class_page.dart';
 import 'record_payment_page.dart';
 
@@ -56,6 +57,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     final cycleCtrl = TextEditingController(text: '${s.cycleClasses}');
     final notesCtrl = TextEditingController(text: s.notes);
     var defaultMinutes = s.defaultTimeMinutes;
+    var defaultSubject = s.defaultSubject;
 
     showDialog(
       context: context,
@@ -100,6 +102,11 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 onChanged: (v) => defaultMinutes = v,
               ),
               const SizedBox(height: 10),
+              DefaultSubjectField(
+                initialSubject: defaultSubject,
+                onChanged: (v) => defaultSubject = v,
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: notesCtrl,
                 decoration: const InputDecoration(labelText: 'Notes'),
@@ -128,6 +135,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 ratePerClass: rate > 0 ? rate : s.ratePerClass,
                 cycleClasses: cycle > 0 ? cycle : s.cycleClasses,
                 defaultTimeMinutes: defaultMinutes,
+                defaultSubject: defaultSubject,
                 notes: notesCtrl.text.trim(),
               ));
               Navigator.of(ctx).pop();
@@ -153,214 +161,223 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     final classes = ledger.classesForStudent(s.id);
     final payments = ledger.paymentsForStudent(s.id);
 
-    return Scaffold(
-      backgroundColor: AppColors.scaffoldBg,
-      body: Column(
-        children: [
-          WaveHeader(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: () => _openEditStudentDialog(ledger, s),
-                      icon: const Icon(Icons.edit_outlined,
-                          color: Colors.white, size: 22),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                    const SizedBox(width: 14),
-                    PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_vert,
-                          color: Colors.white, size: 22),
-                      padding: EdgeInsets.zero,
-                      onSelected: (value) {
-                        if (value == 'toggle_active') {
-                          ledger.toggleStudentActive(s.id, !s.active);
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'toggle_active',
-                          child: Text(
-                              s.active ? 'Mark as Inactive' : 'Mark as Active'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: Colors.white.withValues(alpha: 0.18),
-                      child: Text(
-                        s.initial,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                        ),
+    return PopScope(
+      canPop: _bottomTab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _bottomTab != 0) {
+          setState(() => _bottomTab = 0);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.scaffoldBg,
+        body: Column(
+          children: [
+            WaveHeader(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.arrow_back, color: Colors.white),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                s.name,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const Spacer(),
-                              if (!summary.isPaid)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.red,
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.error_outline,
-                                          color: Colors.white, size: 14),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Due',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.green,
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Text(
-                                    summary.advanceCredit > 0
-                                        ? 'Credit $currency${formatCurrencyAmount(summary.advanceCredit)}'
-                                        : 'Paid',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          Text(
-                            s.shortClass,
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            '$currency ${formatCurrencyAmount(summary.outstanding)}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const Text(
-                            'Outstanding Payment',
-                            style:
-                                TextStyle(color: Colors.white70, fontSize: 12),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: () => _openEditStudentDialog(ledger, s),
+                        icon: const Icon(Icons.edit_outlined,
+                            color: Colors.white, size: 22),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                      const SizedBox(width: 14),
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert,
+                            color: Colors.white, size: 22),
+                        padding: EdgeInsets.zero,
+                        onSelected: (value) {
+                          if (value == 'toggle_active') {
+                            ledger.toggleStudentActive(s.id, !s.active);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'toggle_active',
+                            child: Text(s.active
+                                ? 'Mark as Inactive'
+                                : 'Mark as Active'),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _HeaderMetricBox(
-                        icon: Icons.calendar_today_rounded,
-                        iconColor: const Color(0xFF64B5F6),
-                        value: '${summary.classesTaken}',
-                        label: 'Classes Taken',
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleAvatar(
+                        radius: 28,
+                        backgroundColor: Colors.white.withValues(alpha: 0.18),
+                        child: Text(
+                          s.initial,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _HeaderMetricBox(
-                        icon: Icons.monetization_on_rounded,
-                        iconColor: const Color(0xFFFFC857),
-                        value:
-                            '$currency ${formatCurrencyAmount(summary.totalEarned)}',
-                        label: 'Total Earned',
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  s.name,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (!summary.isPaid)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.red,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.error_outline,
+                                            color: Colors.white, size: 14),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Due',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                else
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.green,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Text(
+                                      summary.advanceCredit > 0
+                                          ? 'Credit $currency${formatCurrencyAmount(summary.advanceCredit)}'
+                                          : 'Paid',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            Text(
+                              s.shortClass,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              '$currency ${formatCurrencyAmount(summary.outstanding)}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const Text(
+                              'Outstanding Payment',
+                              style: TextStyle(
+                                  color: Colors.white70, fontSize: 12),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _HeaderMetricBox(
+                          icon: Icons.calendar_today_rounded,
+                          iconColor: const Color(0xFF64B5F6),
+                          value: '${summary.classesTaken}',
+                          label: 'Classes Taken',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _HeaderMetricBox(
+                          icon: Icons.monetization_on_rounded,
+                          iconColor: const Color(0xFFFFC857),
+                          value:
+                              '$currency ${formatCurrencyAmount(summary.totalEarned)}',
+                          label: 'Total Earned',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: _bottomTab == 0
-                ? _buildOverviewTab(
-                    ledger: ledger,
-                    currency: currency,
-                    summary: summary,
-                    progress: progress,
-                    classes: classes,
-                    payments: payments,
-                  )
-                : _bottomTab == 1
-                    ? _buildClassesTab(ledger, currency, classes)
-                    : _buildPaymentsTab(ledger, currency, payments),
-          ),
-        ],
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _bottomTab,
-        onTap: (i) => setState(() => _bottomTab = i),
-        selectedItemColor: AppColors.primaryBlue,
-        unselectedItemColor: AppColors.textSecondary,
-        backgroundColor: Colors.white,
-        items: const [
-          BottomNavigationBarItem(
-              icon: Icon(Icons.home_rounded), label: 'Overview'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.access_time), label: 'Classes'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.credit_card), label: 'Payments'),
-        ],
+            Expanded(
+              child: _bottomTab == 0
+                  ? _buildOverviewTab(
+                      ledger: ledger,
+                      currency: currency,
+                      summary: summary,
+                      progress: progress,
+                      classes: classes,
+                      payments: payments,
+                    )
+                  : _bottomTab == 1
+                      ? _buildClassesTab(ledger, currency, classes)
+                      : _buildPaymentsTab(ledger, currency, payments),
+            ),
+          ],
+        ),
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _bottomTab,
+          onTap: (i) => setState(() => _bottomTab = i),
+          selectedItemColor: AppColors.primaryBlue,
+          unselectedItemColor: AppColors.textSecondary,
+          backgroundColor: Colors.white,
+          items: const [
+            BottomNavigationBarItem(
+                icon: Icon(Icons.home_rounded), label: 'Overview'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.access_time), label: 'Classes'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.credit_card), label: 'Payments'),
+          ],
+        ),
       ),
     );
   }
@@ -374,6 +391,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     required List<PaymentRecord> payments,
   }) {
     final s = summary.student;
+    final completedClasses =
+        classes.where((c) => !c.scheduled).toList(growable: false);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
       children: [
@@ -559,15 +578,15 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           ],
         ),
         const SizedBox(height: 10),
-        if (classes.isNotEmpty)
+        if (completedClasses.isNotEmpty)
           _ActivityTile(
             icon: Icons.check_circle,
             iconBg: AppColors.greenLight,
             iconColor: AppColors.green,
             title: 'Class Completed',
             subtitle:
-                '${_formatDate(classes.first.dateTime)} · ${classes.first.subject}',
-            amount: '$currency${classes.first.rateAtTime}',
+                '${_formatDate(completedClasses.first.dateTime)} · ${completedClasses.first.subject}',
+            amount: '$currency${completedClasses.first.rateAtTime}',
             amountColor: AppColors.textPrimary,
           ),
         if (payments.isNotEmpty)
@@ -591,15 +610,15 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
             amountColor:
                 payments.first.amount >= 0 ? AppColors.green : AppColors.red,
           ),
-        if (classes.length > 1)
+        if (completedClasses.length > 1)
           _ActivityTile(
             icon: Icons.check_circle,
             iconBg: AppColors.greenLight,
             iconColor: AppColors.green,
             title: 'Class Completed',
             subtitle:
-                '${_formatDate(classes[1].dateTime)} · ${classes[1].subject}',
-            amount: '$currency${classes[1].rateAtTime}',
+                '${_formatDate(completedClasses[1].dateTime)} · ${completedClasses[1].subject}',
+            amount: '$currency${completedClasses[1].rateAtTime}',
             amountColor: AppColors.textPrimary,
           ),
         const SizedBox(height: 14),
@@ -658,6 +677,37 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           ),
         ),
       ],
+    );
+  }
+
+  void _confirmDeleteClass(LedgerController ledger, ClassRecord c) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(c.scheduled ? 'Delete Reminder?' : 'Delete Class?'),
+        content: Text(
+          c.scheduled
+              ? 'Remove this upcoming reminder for ${c.subject}?'
+              : 'Remove the ${c.subject} class on ${_formatDate(c.dateTime)}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              ledger.deleteClassRecord(c.id);
+              Navigator.of(ctx).pop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -748,7 +798,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               IconButton(
                 icon: const Icon(Icons.delete_outline,
                     size: 19, color: AppColors.textSecondary),
-                onPressed: () => ledger.deleteClassRecord(c.id),
+                onPressed: () => _confirmDeleteClass(ledger, c),
               ),
             ],
           ),

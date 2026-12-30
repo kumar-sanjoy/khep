@@ -14,11 +14,13 @@ String formatMinutesAsClock(int totalMinutes) {
 class DefaultTimePickerField extends StatefulWidget {
   final int initialMinutes;
   final ValueChanged<int> onChanged;
+  final String label;
 
   const DefaultTimePickerField({
     super.key,
     required this.initialMinutes,
     required this.onChanged,
+    this.label = 'Default class time',
   });
 
   @override
@@ -52,10 +54,10 @@ class _DefaultTimePickerFieldState extends State<DefaultTimePickerField> {
       onTap: _pick,
       borderRadius: BorderRadius.circular(8),
       child: InputDecorator(
-        decoration: const InputDecoration(
-          labelText: 'Default class time',
-          border: OutlineInputBorder(),
-          suffixIcon: Icon(Icons.schedule, color: AppColors.primaryBlue),
+        decoration: InputDecoration(
+          labelText: widget.label,
+          border: const OutlineInputBorder(),
+          suffixIcon: const Icon(Icons.schedule, color: AppColors.primaryBlue),
         ),
         child: Text(
           formatMinutesAsClock(_minutes),

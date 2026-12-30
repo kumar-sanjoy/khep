@@ -5,6 +5,7 @@ import '../core/ledger_scope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/wave_header.dart';
 import '../widgets/default_time_picker_field.dart';
+import '../widgets/default_subject_field.dart';
 import 'student_profile_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -36,6 +37,7 @@ class _HomePageState extends State<HomePage> {
     final cycleCtrl =
         TextEditingController(text: '${ledger.settings.defaultCycleClasses}');
     var defaultMinutes = 16 * 60 + 30;
+    var defaultSubject = 'Physics';
 
     showModalBottomSheet(
       context: context,
@@ -120,6 +122,11 @@ class _HomePageState extends State<HomePage> {
                   onChanged: (v) => defaultMinutes = v,
                 ),
                 const SizedBox(height: 10),
+                DefaultSubjectField(
+                  initialSubject: defaultSubject,
+                  onChanged: (v) => defaultSubject = v,
+                ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
@@ -165,6 +172,7 @@ class _HomePageState extends State<HomePage> {
                         ratePerClass: rate > 0 ? rate : 200,
                         cycleClasses: cycle > 0 ? cycle : 12,
                         defaultTimeMinutes: defaultMinutes,
+                        defaultSubject: defaultSubject,
                       );
                       Navigator.of(ctx).pop();
                     },
@@ -201,6 +209,7 @@ class _HomePageState extends State<HomePage> {
     final rateCtrl = TextEditingController(text: '${s.ratePerClass}');
     final cycleCtrl = TextEditingController(text: '${s.cycleClasses}');
     var defaultMinutes = s.defaultTimeMinutes;
+    var defaultSubject = s.defaultSubject;
 
     showDialog(
       context: context,
@@ -243,6 +252,11 @@ class _HomePageState extends State<HomePage> {
                 initialMinutes: defaultMinutes,
                 onChanged: (v) => defaultMinutes = v,
               ),
+              const SizedBox(height: 10),
+              DefaultSubjectField(
+                initialSubject: defaultSubject,
+                onChanged: (v) => defaultSubject = v,
+              ),
             ],
           ),
         ),
@@ -267,6 +281,7 @@ class _HomePageState extends State<HomePage> {
                 ratePerClass: rate > 0 ? rate : s.ratePerClass,
                 cycleClasses: cycle > 0 ? cycle : s.cycleClasses,
                 defaultTimeMinutes: defaultMinutes,
+                defaultSubject: defaultSubject,
               ));
               Navigator.of(ctx).pop();
             },

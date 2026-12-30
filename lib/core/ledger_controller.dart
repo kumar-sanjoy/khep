@@ -199,6 +199,7 @@ class LedgerController extends ChangeNotifier {
     required int ratePerClass,
     int? cycleClasses,
     int? defaultTimeMinutes,
+    String? defaultSubject,
     String notes = '',
   }) {
     final student = StudentRecord(
@@ -213,6 +214,9 @@ class LedgerController extends ChangeNotifier {
       ratePerClass: ratePerClass,
       cycleClasses: cycleClasses ?? _settings.defaultCycleClasses,
       defaultTimeMinutes: defaultTimeMinutes ?? 990,
+      defaultSubject: (defaultSubject ?? '').trim().isEmpty
+          ? 'Physics'
+          : defaultSubject!.trim(),
       notes: notes.trim(),
       colorIndex: _students.length,
       createdAt: DateTime.now(),

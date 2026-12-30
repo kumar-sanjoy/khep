@@ -11,6 +11,7 @@ class StudentRecord {
   final int ratePerClass;
   final int cycleClasses;
   final int defaultTimeMinutes;
+  final String defaultSubject;
   final bool active;
   final String notes;
   final int colorIndex;
@@ -28,6 +29,7 @@ class StudentRecord {
     required this.ratePerClass,
     required this.cycleClasses,
     this.defaultTimeMinutes = 990,
+    this.defaultSubject = 'Physics',
     this.active = true,
     this.notes = '',
     this.colorIndex = 0,
@@ -70,6 +72,7 @@ class StudentRecord {
     int? ratePerClass,
     int? cycleClasses,
     int? defaultTimeMinutes,
+    String? defaultSubject,
     bool? active,
     String? notes,
     int? colorIndex,
@@ -86,6 +89,7 @@ class StudentRecord {
       ratePerClass: ratePerClass ?? this.ratePerClass,
       cycleClasses: cycleClasses ?? this.cycleClasses,
       defaultTimeMinutes: defaultTimeMinutes ?? this.defaultTimeMinutes,
+      defaultSubject: defaultSubject ?? this.defaultSubject,
       active: active ?? this.active,
       notes: notes ?? this.notes,
       colorIndex: colorIndex ?? this.colorIndex,
@@ -105,6 +109,7 @@ class StudentRecord {
         'ratePerClass': ratePerClass,
         'cycleClasses': cycleClasses,
         'defaultTimeMinutes': defaultTimeMinutes,
+        'defaultSubject': defaultSubject,
         'active': active,
         'notes': notes,
         'colorIndex': colorIndex,
@@ -124,6 +129,7 @@ class StudentRecord {
         cycleClasses: (json['cycleClasses'] as num?)?.toInt() ?? 12,
         defaultTimeMinutes:
             (json['defaultTimeMinutes'] as num?)?.toInt() ?? 990,
+        defaultSubject: json['defaultSubject'] as String? ?? 'Physics',
         active: json['active'] as bool? ?? true,
         notes: json['notes'] as String? ?? '',
         colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,
