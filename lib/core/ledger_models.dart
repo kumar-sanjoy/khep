@@ -14,6 +14,8 @@ class StudentRecord {
   final String notes;
   final int colorIndex;
   final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool deleted;
 
   const StudentRecord({
     required this.id,
@@ -28,7 +30,9 @@ class StudentRecord {
     this.notes = '',
     this.colorIndex = 0,
     required this.createdAt,
-  });
+    DateTime? updatedAt,
+    this.deleted = false,
+  }) : updatedAt = updatedAt ?? createdAt;
 
   String get initial => name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
 
@@ -65,6 +69,8 @@ class StudentRecord {
     bool? active,
     String? notes,
     int? colorIndex,
+    bool? deleted,
+    DateTime? updatedAt,
   }) {
     return StudentRecord(
       id: id,
@@ -79,6 +85,8 @@ class StudentRecord {
       notes: notes ?? this.notes,
       colorIndex: colorIndex ?? this.colorIndex,
       createdAt: createdAt,
+      updatedAt: updatedAt ?? DateTime.now(),
+      deleted: deleted ?? this.deleted,
     );
   }
 
@@ -95,6 +103,8 @@ class StudentRecord {
         'notes': notes,
         'colorIndex': colorIndex,
         'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+        'deleted': deleted,
       };
 
   factory StudentRecord.fromJson(Map<String, dynamic> json) => StudentRecord(
@@ -111,6 +121,8 @@ class StudentRecord {
         colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,
         createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
             DateTime(2026, 12, 1),
+        updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
+        deleted: json['deleted'] as bool? ?? false,
       );
 }
 
@@ -126,6 +138,7 @@ class ClassRecord {
   final int rateAtTime;
   final String billingCycleId;
   final bool deleted;
+  final DateTime updatedAt;
 
   const ClassRecord({
     required this.id,
@@ -137,7 +150,8 @@ class ClassRecord {
     required this.rateAtTime,
     required this.billingCycleId,
     this.deleted = false,
-  });
+    DateTime? updatedAt,
+  }) : updatedAt = updatedAt ?? dateTime;
 
   ClassRecord copyWith({
     DateTime? dateTime,
@@ -147,6 +161,7 @@ class ClassRecord {
     int? rateAtTime,
     String? billingCycleId,
     bool? deleted,
+    DateTime? updatedAt,
   }) {
     return ClassRecord(
       id: id,
@@ -158,6 +173,7 @@ class ClassRecord {
       rateAtTime: rateAtTime ?? this.rateAtTime,
       billingCycleId: billingCycleId ?? this.billingCycleId,
       deleted: deleted ?? this.deleted,
+      updatedAt: updatedAt ?? DateTime.now(),
     );
   }
 
@@ -171,6 +187,7 @@ class ClassRecord {
         'rateAtTime': rateAtTime,
         'billingCycleId': billingCycleId,
         'deleted': deleted,
+        'updatedAt': updatedAt.toIso8601String(),
       };
 
   factory ClassRecord.fromJson(Map<String, dynamic> json) => ClassRecord(
@@ -183,6 +200,7 @@ class ClassRecord {
         rateAtTime: (json['rateAtTime'] as num?)?.toInt() ?? 200,
         billingCycleId: json['billingCycleId'] as String? ?? 'cycle_default',
         deleted: json['deleted'] as bool? ?? false,
+        updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       );
 }
 
@@ -197,6 +215,8 @@ class PaymentRecord {
   final String reference;
   final bool isReversal;
   final String? reversesPaymentId;
+  final DateTime updatedAt;
+  final bool deleted;
 
   const PaymentRecord({
     required this.id,
@@ -208,7 +228,29 @@ class PaymentRecord {
     this.reference = '',
     this.isReversal = false,
     this.reversesPaymentId,
-  });
+    DateTime? updatedAt,
+    this.deleted = false,
+  }) : updatedAt = updatedAt ?? date;
+
+  PaymentRecord copyWith({
+    int? amount,
+    String? note,
+    bool? deleted,
+    DateTime? updatedAt,
+  }) =>
+      PaymentRecord(
+        id: id,
+        studentId: studentId,
+        amount: amount ?? this.amount,
+        date: date,
+        method: method,
+        note: note ?? this.note,
+        reference: reference,
+        isReversal: isReversal,
+        reversesPaymentId: reversesPaymentId,
+        updatedAt: updatedAt ?? DateTime.now(),
+        deleted: deleted ?? this.deleted,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -220,6 +262,8 @@ class PaymentRecord {
         'reference': reference,
         'isReversal': isReversal,
         'reversesPaymentId': reversesPaymentId,
+        'updatedAt': updatedAt.toIso8601String(),
+        'deleted': deleted,
       };
 
   factory PaymentRecord.fromJson(Map<String, dynamic> json) => PaymentRecord(
@@ -232,6 +276,8 @@ class PaymentRecord {
         reference: json['reference'] as String? ?? '',
         isReversal: json['isReversal'] as bool? ?? false,
         reversesPaymentId: json['reversesPaymentId'] as String?,
+        updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
+        deleted: json['deleted'] as bool? ?? false,
       );
 }
 
@@ -242,6 +288,8 @@ class BillingCycleRecord {
   final DateTime? settledDate;
   final int cycleLimit;
   final bool settled;
+  final bool deleted;
+  final DateTime updatedAt;
 
   const BillingCycleRecord({
     required this.id,
@@ -250,11 +298,15 @@ class BillingCycleRecord {
     this.settledDate,
     required this.cycleLimit,
     this.settled = false,
-  });
+    this.deleted = false,
+    DateTime? updatedAt,
+  }) : updatedAt = updatedAt ?? startDate;
 
   BillingCycleRecord copyWith({
     DateTime? settledDate,
     bool? settled,
+    bool? deleted,
+    DateTime? updatedAt,
   }) =>
       BillingCycleRecord(
         id: id,
@@ -263,6 +315,8 @@ class BillingCycleRecord {
         settledDate: settledDate ?? this.settledDate,
         cycleLimit: cycleLimit,
         settled: settled ?? this.settled,
+        deleted: deleted ?? this.deleted,
+        updatedAt: updatedAt ?? DateTime.now(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -272,6 +326,8 @@ class BillingCycleRecord {
         'settledDate': settledDate?.toIso8601String(),
         'cycleLimit': cycleLimit,
         'settled': settled,
+        'deleted': deleted,
+        'updatedAt': updatedAt.toIso8601String(),
       };
 
   factory BillingCycleRecord.fromJson(Map<String, dynamic> json) =>
@@ -284,6 +340,8 @@ class BillingCycleRecord {
             : null,
         cycleLimit: (json['cycleLimit'] as num?)?.toInt() ?? 12,
         settled: json['settled'] as bool? ?? false,
+        deleted: json['deleted'] as bool? ?? false,
+        updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       );
 }
 
@@ -295,6 +353,7 @@ class AppSettings {
   final bool dailyReminders;
   final String whatsappTemplate;
   final DateTime? lastBackupAt;
+  final DateTime? updatedAt;
 
   const AppSettings({
     this.defaultCycleClasses = 12,
@@ -305,6 +364,7 @@ class AppSettings {
     this.whatsappTemplate =
         'Hi {name}, your tuition fee of {currency}{due} is pending for {classes} classes. Thank you!',
     this.lastBackupAt,
+    this.updatedAt,
   });
 
   AppSettings copyWith({
@@ -315,6 +375,7 @@ class AppSettings {
     bool? dailyReminders,
     String? whatsappTemplate,
     DateTime? lastBackupAt,
+    DateTime? updatedAt,
   }) =>
       AppSettings(
         defaultCycleClasses: defaultCycleClasses ?? this.defaultCycleClasses,
@@ -324,6 +385,7 @@ class AppSettings {
         dailyReminders: dailyReminders ?? this.dailyReminders,
         whatsappTemplate: whatsappTemplate ?? this.whatsappTemplate,
         lastBackupAt: lastBackupAt ?? this.lastBackupAt,
+        updatedAt: updatedAt ?? this.updatedAt,
       );
 
   Map<String, dynamic> toJson() => {
@@ -334,6 +396,7 @@ class AppSettings {
         'dailyReminders': dailyReminders,
         'whatsappTemplate': whatsappTemplate,
         'lastBackupAt': lastBackupAt?.toIso8601String(),
+        'updatedAt': updatedAt?.toIso8601String(),
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -346,6 +409,9 @@ class AppSettings {
             'Hi {name}, your tuition fee of {currency}{due} is pending for {classes} classes. Thank you!',
         lastBackupAt: json['lastBackupAt'] != null
             ? DateTime.tryParse(json['lastBackupAt'] as String)
+            : null,
+        updatedAt: json['updatedAt'] != null
+            ? DateTime.tryParse(json['updatedAt'] as String)
             : null,
       );
 }

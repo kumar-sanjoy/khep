@@ -47,5 +47,8 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
+# Local Firebase config
+/android/app/google-services.json
+
 # Release builds
 /releases/

@@ -4,11 +4,15 @@ import '../theme/app_theme.dart';
 class WaveHeader extends StatelessWidget {
   final Widget child;
   final double bottomRadius;
+  final double? contentHeight;
+  final AlignmentGeometry alignment;
 
   const WaveHeader({
     super.key,
     required this.child,
     this.bottomRadius = 0,
+    this.contentHeight,
+    this.alignment = Alignment.centerLeft,
   });
 
   @override
@@ -27,7 +31,16 @@ class WaveHeader extends StatelessWidget {
             right: 20,
             bottom: 22,
           ),
-          child: child,
+          child: contentHeight == null
+              ? child
+              : SizedBox(
+                  height: contentHeight,
+                  width: double.infinity,
+                  child: Align(
+                    alignment: alignment,
+                    child: child,
+                  ),
+                ),
         ),
       ),
     );

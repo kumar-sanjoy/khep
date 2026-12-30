@@ -1,4 +1,4 @@
-package com.tuitionledger.tuition_ledger_ui
+package com.khep.app
 
 import io.flutter.embedding.android.FlutterActivity
 

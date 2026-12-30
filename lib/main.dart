@@ -1,20 +1,62 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:path_provider/path_provider.dart';
+
 import 'core/ledger_controller.dart';
 import 'core/ledger_scope.dart';
+import 'core/sync_controller.dart';
+import 'core/sync_scope.dart';
 import 'pages/history_reports_page.dart';
 import 'pages/home_page.dart';
 import 'pages/settings_page.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const TuitionLedgerApp());
+
+  String? storagePath;
+  try {
+    final dir = await getApplicationSupportDirectory();
+    storagePath = '${dir.path}/ledger.json';
+  } catch (_) {
+    // Fall back to in-memory storage if the path is unavailable.
+  }
+
+  final controller = LedgerController(
+    storagePath: storagePath,
+    seedIfEmpty: false,
+  );
+
+  SyncController sync;
+  try {
+    await Firebase.initializeApp();
+    sync = SyncController(
+      ledger: controller,
+      auth: FirebaseAuth.instance,
+      firestore: FirebaseFirestore.instance,
+      googleSignIn: GoogleSignIn(scopes: const ['email']),
+    );
+    sync.init();
+  } catch (_) {
+    // Keep the app usable offline if Firebase is not configured yet.
+    sync = SyncController(ledger: controller);
+  }
+
+  runApp(TuitionLedgerApp(controller: controller, syncController: sync));
 }
 
 class TuitionLedgerApp extends StatefulWidget {
   final LedgerController? controller;
+  final SyncController? syncController;
 
-  const TuitionLedgerApp({super.key, this.controller});
+  const TuitionLedgerApp({
+    super.key,
+    this.controller,
+    this.syncController,
+  });
 
   @override
   State<TuitionLedgerApp> createState() => _TuitionLedgerAppState();
@@ -22,11 +64,16 @@ class TuitionLedgerApp extends StatefulWidget {
 
 class _TuitionLedgerAppState extends State<TuitionLedgerApp> {
   late final LedgerController _controller;
+  late final SyncController _syncController;
+  late final bool _ownsSync;
 
   @override
   void initState() {
     super.initState();
     _controller = widget.controller ?? LedgerController();
+    _ownsSync = widget.syncController == null;
+    _syncController =
+        widget.syncController ?? SyncController(ledger: _controller);
   }
 
   @override
@@ -34,18 +81,24 @@ class _TuitionLedgerAppState extends State<TuitionLedgerApp> {
     if (widget.controller == null) {
       _controller.dispose();
     }
+    if (_ownsSync) {
+      _syncController.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return LedgerScope(
-      controller: _controller,
-      child: MaterialApp(
-        title: 'khep',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        home: const MainShell(),
+    return SyncScope(
+      controller: _syncController,
+      child: LedgerScope(
+        controller: _controller,
+        child: MaterialApp(
+          title: 'khep',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          home: const MainShell(),
+        ),
       ),
     );
   }

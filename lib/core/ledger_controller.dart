@@ -11,6 +11,8 @@ class LedgerController extends ChangeNotifier {
   AppSettings _settings = const AppSettings();
   int _idCounter = 1000;
   final String? _storagePath;
+  int _syncIntervalMinutes = 15;
+  DateTime? _lastSyncedAt;
 
   LedgerController({String? storagePath, bool seedIfEmpty = true})
       : _storagePath = storagePath {
@@ -30,26 +32,31 @@ class LedgerController extends ChangeNotifier {
   }
 
   // Getters
-  List<StudentRecord> get students => List.unmodifiable(_students);
+  List<StudentRecord> get students =>
+      List.unmodifiable(_students.where((s) => !s.deleted));
   List<StudentRecord> get activeStudents =>
-      _students.where((s) => s.active).toList(growable: false);
+      _students.where((s) => s.active && !s.deleted).toList(growable: false);
   List<ClassRecord> get allClasses => List.unmodifiable(_classes);
   List<ClassRecord> get activeClasses =>
       _classes.where((c) => !c.deleted).toList(growable: false);
-  List<PaymentRecord> get payments => List.unmodifiable(_payments);
-  List<BillingCycleRecord> get cycles => List.unmodifiable(_cycles);
+  List<PaymentRecord> get payments =>
+      List.unmodifiable(_payments.where((p) => !p.deleted));
+  List<BillingCycleRecord> get cycles =>
+      List.unmodifiable(_cycles.where((c) => !c.deleted));
   AppSettings get settings => _settings;
+  int get syncIntervalMinutes => _syncIntervalMinutes;
+  DateTime? get lastSyncedAt => _lastSyncedAt;
 
   // Derived financial calculations — never stored independently.
   StudentLedgerSummary summaryFor(String studentId) {
-    final student = _students.firstWhere((s) => s.id == studentId);
+    final student = _students.firstWhere((s) => s.id == studentId && !s.deleted);
     final studentClasses = _classes
         .where((c) => c.studentId == studentId && !c.deleted)
         .toList(growable: false);
     final totalEarned =
         studentClasses.fold<int>(0, (sum, c) => sum + c.rateAtTime);
     final totalReceived = _payments
-        .where((p) => p.studentId == studentId)
+        .where((p) => p.studentId == studentId && !p.deleted)
         .fold<int>(0, (sum, p) => sum + p.amount);
     final outstanding = totalEarned > totalReceived ? totalEarned - totalReceived : 0;
     final advanceCredit = totalReceived > totalEarned ? totalReceived - totalEarned : 0;
@@ -86,7 +93,7 @@ class LedgerController extends ChangeNotifier {
     );
     final earned = monthClasses.fold<int>(0, (sum, c) => sum + c.rateAtTime);
     final collected = _payments
-        .where((p) => p.date.year == year && p.date.month == month)
+        .where((p) => !p.deleted && p.date.year == year && p.date.month == month)
         .fold<int>(0, (sum, p) => sum + p.amount);
 
     return MonthlyReport(
@@ -107,7 +114,9 @@ class LedgerController extends ChangeNotifier {
   }
 
   List<PaymentRecord> paymentsForStudent(String studentId) {
-    final list = _payments.where((p) => p.studentId == studentId).toList();
+    final list = _payments
+        .where((p) => p.studentId == studentId && !p.deleted)
+        .toList();
     list.sort((a, b) => b.date.compareTo(a.date));
     return list;
   }
@@ -122,7 +131,7 @@ class LedgerController extends ChangeNotifier {
 
   List<PaymentRecord> paymentsForMonth(int year, int month) {
     final list = _payments
-        .where((p) => p.date.year == year && p.date.month == month)
+        .where((p) => !p.deleted && p.date.year == year && p.date.month == month)
         .toList();
     list.sort((a, b) => b.date.compareTo(a.date));
     return list;
@@ -130,20 +139,21 @@ class LedgerController extends ChangeNotifier {
 
   StudentRecord? findStudent(String id) {
     for (final s in _students) {
-      if (s.id == id) return s;
+      if (s.id == id && !s.deleted) return s;
     }
     return null;
   }
 
   BillingCycleRecord _activeCycleFor(StudentRecord student, DateTime date) {
     for (final c in _cycles.reversed) {
-      if (c.studentId == student.id && !c.settled) return c;
+      if (c.studentId == student.id && !c.settled && !c.deleted) return c;
     }
     final created = BillingCycleRecord(
       id: _nextId('cyc'),
       studentId: student.id,
       startDate: date,
       cycleLimit: student.cycleClasses,
+      updatedAt: DateTime.now(),
     );
     _cycles.add(created);
     return created;
@@ -172,6 +182,7 @@ class LedgerController extends ChangeNotifier {
       notes: notes.trim(),
       colorIndex: _students.length,
       createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
     );
     _students.add(student);
     _cycles.add(BillingCycleRecord(
@@ -179,6 +190,7 @@ class LedgerController extends ChangeNotifier {
       studentId: student.id,
       startDate: student.createdAt,
       cycleLimit: student.cycleClasses,
+      updatedAt: DateTime.now(),
     ));
     _persist();
     notifyListeners();
@@ -188,7 +200,7 @@ class LedgerController extends ChangeNotifier {
   void updateStudent(StudentRecord updated) {
     final idx = _students.indexWhere((s) => s.id == updated.id);
     if (idx == -1) return;
-    _students[idx] = updated;
+    _students[idx] = updated.copyWith(updatedAt: DateTime.now());
     _persist();
     notifyListeners();
   }
@@ -200,10 +212,26 @@ class LedgerController extends ChangeNotifier {
   }
 
   void deleteStudent(String studentId) {
-    _students.removeWhere((s) => s.id == studentId);
-    _classes.removeWhere((c) => c.studentId == studentId);
-    _payments.removeWhere((p) => p.studentId == studentId);
-    _cycles.removeWhere((c) => c.studentId == studentId);
+    final now = DateTime.now();
+    final idx = _students.indexWhere((s) => s.id == studentId);
+    if (idx != -1) {
+      _students[idx] = _students[idx].copyWith(deleted: true, updatedAt: now);
+    }
+    for (var i = 0; i < _classes.length; i++) {
+      if (_classes[i].studentId == studentId && !_classes[i].deleted) {
+        _classes[i] = _classes[i].copyWith(deleted: true, updatedAt: now);
+      }
+    }
+    for (var i = 0; i < _payments.length; i++) {
+      if (_payments[i].studentId == studentId && !_payments[i].deleted) {
+        _payments[i] = _payments[i].copyWith(deleted: true, updatedAt: now);
+      }
+    }
+    for (var i = 0; i < _cycles.length; i++) {
+      if (_cycles[i].studentId == studentId && !_cycles[i].deleted) {
+        _cycles[i] = _cycles[i].copyWith(deleted: true, updatedAt: now);
+      }
+    }
     _persist();
     notifyListeners();
   }
@@ -227,6 +255,7 @@ class LedgerController extends ChangeNotifier {
       notes: notes,
       rateAtTime: student.ratePerClass,
       billingCycleId: cycle.id,
+      updatedAt: DateTime.now(),
     );
     _classes.add(record);
     _persist();
@@ -237,7 +266,7 @@ class LedgerController extends ChangeNotifier {
   void updateClassRecord(ClassRecord updated) {
     final idx = _classes.indexWhere((c) => c.id == updated.id);
     if (idx == -1) return;
-    _classes[idx] = updated;
+    _classes[idx] = updated.copyWith(updatedAt: DateTime.now());
     _persist();
     notifyListeners();
   }
@@ -267,6 +296,7 @@ class LedgerController extends ChangeNotifier {
       method: method,
       note: note,
       reference: reference,
+      updatedAt: DateTime.now(),
     );
     _payments.add(payment);
 
@@ -287,6 +317,7 @@ class LedgerController extends ChangeNotifier {
           studentId: studentId,
           startDate: date,
           cycleLimit: summary.student.cycleClasses,
+          updatedAt: DateTime.now(),
         ));
       }
     }
@@ -308,6 +339,7 @@ class LedgerController extends ChangeNotifier {
       reference: 'REV-${original.id}',
       isReversal: true,
       reversesPaymentId: original.id,
+      updatedAt: DateTime.now(),
     );
     _payments.add(reversal);
     _persist();
@@ -317,14 +349,85 @@ class LedgerController extends ChangeNotifier {
 
   // Settings
   void updateSettings(AppSettings updated) {
-    _settings = updated;
+    _settings = updated.copyWith(updatedAt: DateTime.now());
+    _persist();
+    notifyListeners();
+  }
+
+  void setSyncIntervalMinutes(int minutes) {
+    if (minutes < 1) return;
+    _syncIntervalMinutes = minutes;
+    _persist();
+    notifyListeners();
+  }
+
+  void markSynced(DateTime at) {
+    _lastSyncedAt = at;
+    _persist();
+    notifyListeners();
+  }
+
+  /// Full snapshot (including tombstones) used by cloud sync.
+  Map<String, dynamic> exportSyncSnapshot() => {
+        'students': {for (final s in _students) s.id: s.toJson()},
+        'classes': {for (final c in _classes) c.id: c.toJson()},
+        'payments': {for (final p in _payments) p.id: p.toJson()},
+        'cycles': {for (final c in _cycles) c.id: c.toJson()},
+        'settings': _settings.toJson(),
+      };
+
+  void applySyncSnapshot(Map<String, dynamic> data) {
+    Map<String, dynamic> asMap(dynamic v) {
+      if (v is Map<String, dynamic>) return v;
+      if (v is Map) return v.map((k, val) => MapEntry(k.toString(), val));
+      return <String, dynamic>{};
+    }
+
+    final studentMap = asMap(data['students']);
+    final classMap = asMap(data['classes']);
+    final paymentMap = asMap(data['payments']);
+    final cycleMap = asMap(data['cycles']);
+
+    final newStudents = studentMap.values
+        .map((e) => StudentRecord.fromJson(asMap(e)))
+        .toList();
+    final newClasses = classMap.values
+        .map((e) => ClassRecord.fromJson(asMap(e)))
+        .toList();
+    final newPayments = paymentMap.values
+        .map((e) => PaymentRecord.fromJson(asMap(e)))
+        .toList();
+    final newCycles = cycleMap.values
+        .map((e) => BillingCycleRecord.fromJson(asMap(e)))
+        .toList();
+    final settingsRaw = data['settings'];
+    final newSettings = settingsRaw is Map
+        ? AppSettings.fromJson(asMap(settingsRaw))
+        : _settings;
+
+    _students
+      ..clear()
+      ..addAll(newStudents);
+    _cycles
+      ..clear()
+      ..addAll(newCycles);
+    _classes
+      ..clear()
+      ..addAll(newClasses);
+    _payments
+      ..clear()
+      ..addAll(newPayments);
+    _settings = newSettings;
     _persist();
     notifyListeners();
   }
 
   // JSON Backup / Restore
   String exportBackupJson() {
-    _settings = _settings.copyWith(lastBackupAt: DateTime.now());
+    _settings = _settings.copyWith(
+      lastBackupAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
     final payload = {
       'version': 1,
       'exportedAt': DateTime.now().toIso8601String(),
@@ -380,6 +483,14 @@ class LedgerController extends ChangeNotifier {
       if (!file.existsSync()) return false;
       final content = file.readAsStringSync();
       if (content.trim().isEmpty) return false;
+      final data = jsonDecode(content);
+      if (data is Map<String, dynamic>) {
+        _syncIntervalMinutes =
+            (data['syncIntervalMinutes'] as num?)?.toInt() ?? 15;
+        _lastSyncedAt = data['lastSyncedAt'] != null
+            ? DateTime.tryParse(data['lastSyncedAt'] as String)
+            : null;
+      }
       restoreBackupJson(content);
       return true;
     } catch (_) {
@@ -401,6 +512,8 @@ class LedgerController extends ChangeNotifier {
         'cycles': _cycles.map((c) => c.toJson()).toList(),
         'classes': _classes.map((c) => c.toJson()).toList(),
         'payments': _payments.map((p) => p.toJson()).toList(),
+        'syncIntervalMinutes': _syncIntervalMinutes,
+        'lastSyncedAt': _lastSyncedAt?.toIso8601String(),
       };
       file.writeAsStringSync(jsonEncode(payload));
     } catch (_) {

@@ -374,6 +374,7 @@ class _HomePageState extends State<HomePage> {
         children: [
           WaveHeader(
             bottomRadius: 24,
+            contentHeight: 166,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -400,34 +401,6 @@ class _HomePageState extends State<HomePage> {
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
                           ),
-                        ),
-                      ],
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.green.withValues(alpha: 0.22),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            '↑ 12%',
-                            style: TextStyle(
-                              color: Color(0xFF5CF2B8),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'vs last month',
-                          style: TextStyle(color: Colors.white60, fontSize: 11),
                         ),
                       ],
                     ),

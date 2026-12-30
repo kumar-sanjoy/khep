@@ -43,6 +43,7 @@ class _HistoryReportsPageState extends State<HistoryReportsPage> {
       body: Column(
         children: [
           WaveHeader(
+            contentHeight: 166,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
