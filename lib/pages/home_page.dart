@@ -186,6 +186,173 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void _openEditStudentDialog(LedgerController ledger, StudentRecord s) {
+    final nameCtrl = TextEditingController(text: s.name);
+    final subjectsCtrl = TextEditingController(text: s.classAndSubjects);
+    final phoneCtrl = TextEditingController(text: s.phone);
+    final instCtrl = TextEditingController(text: s.institution);
+    final rateCtrl = TextEditingController(text: '${s.ratePerClass}');
+    final cycleCtrl = TextEditingController(text: '${s.cycleClasses}');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Student'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Name'),
+              ),
+              TextField(
+                controller: subjectsCtrl,
+                decoration:
+                    const InputDecoration(labelText: 'Class & Subjects'),
+              ),
+              TextField(
+                controller: phoneCtrl,
+                decoration: const InputDecoration(labelText: 'Phone'),
+              ),
+              TextField(
+                controller: instCtrl,
+                decoration: const InputDecoration(labelText: 'Institution'),
+              ),
+              TextField(
+                controller: rateCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'Rate per class (future classes)'),
+              ),
+              TextField(
+                controller: cycleCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Cycle Classes'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final rate = int.tryParse(rateCtrl.text.trim()) ?? s.ratePerClass;
+              final cycle =
+                  int.tryParse(cycleCtrl.text.trim()) ?? s.cycleClasses;
+              ledger.updateStudent(s.copyWith(
+                name: nameCtrl.text.trim().isEmpty
+                    ? s.name
+                    : nameCtrl.text.trim(),
+                classAndSubjects: subjectsCtrl.text.trim(),
+                shortClass: subjectsCtrl.text.trim(),
+                phone: phoneCtrl.text.trim(),
+                institution: instCtrl.text.trim(),
+                ratePerClass: rate > 0 ? rate : s.ratePerClass,
+                cycleClasses: cycle > 0 ? cycle : s.cycleClasses,
+              ));
+              Navigator.of(ctx).pop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showStudentActionsSheet(LedgerController ledger, StudentRecord s) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.divider,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  s.name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+            ListTile(
+              leading:
+                  const Icon(Icons.edit_outlined, color: AppColors.primaryBlue),
+              title: const Text('Edit Student'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _openEditStudentDialog(ledger, s);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: AppColors.red),
+              title: const Text(
+                'Delete Student',
+                style: TextStyle(color: AppColors.red),
+              ),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                showDialog(
+                  context: context,
+                  builder: (dCtx) => AlertDialog(
+                    title: const Text('Delete Student?'),
+                    content: Text(
+                      'This will remove ${s.name} and their records from khep.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dCtx).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () {
+                          ledger.deleteStudent(s.id);
+                          Navigator.of(dCtx).pop();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.red,
+                          foregroundColor: Colors.white,
+                        ),
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ledger = LedgerScope.of(context);
@@ -210,26 +377,6 @@ class _HomePageState extends State<HomePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Tuition Ledger',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: widget.onOpenSettings,
-                      icon: const Icon(Icons.settings, color: Colors.white),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -405,6 +552,8 @@ class _HomePageState extends State<HomePage> {
                             ),
                           );
                         },
+                        onLongPress: () =>
+                            _showStudentActionsSheet(ledger, student),
                       ),
                     );
                   },
@@ -507,11 +656,13 @@ class _StudentCard extends StatelessWidget {
   final StudentLedgerSummary summary;
   final String currency;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   const _StudentCard({
     required this.summary,
     required this.currency,
     required this.onTap,
+    this.onLongPress,
   });
 
   @override
@@ -526,6 +677,7 @@ class _StudentCard extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(

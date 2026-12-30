@@ -1,14 +1,42 @@
-# Tuition Ledger — Flutter UI (6 Pages)
+# khep (খ্যাপ)
 
-Complete Flutter UI implementation for all 6 screens:
-1. `lib/pages/home_page.dart` — **Home (Tuition Ledger)**
-2. `lib/pages/student_profile_page.dart` — **Student Profile**
-3. `lib/pages/record_class_page.dart` — **Record Class** (interactive monthly calendar, custom-painted draggable alarm clock dial, AM/PM toggle, duration chips, and class details)
-4. `lib/pages/record_payment_page.dart` — **Record Payment** (interactive modal bottom sheet)
-5. `lib/pages/history_reports_page.dart` — **History & Reports** (custom-painted Donut Chart & interactive tabs)
-6. `lib/pages/settings_page.dart` — **Settings**
+**khep (খ্যাপ)** is an offline-first Flutter tuition management and payment tracker built for private tutors.
+
+## Features
+- **Student Management:** Add, edit, search, archive/activate, and long-press to edit or delete students from the Home screen.
+- **Financial Ledger:** Classes taken, fees earned, and payments received are tracked separately. Outstanding balance and advance credit are always calculated from transactions.
+- **Billing Cycles:** Configurable class-based billing cycles (default 12 classes). Unpaid balances carry over across calendar months without resetting class counts.
+- **Rate History Protection:** Updating a student's fee per class only affects future classes.
+- **Record Class:** Interactive monthly calendar, Samsung-style digital time picker (swipe wheels or tap to type), duration chips, subject, and notes.
+- **Record Payment:** Partial payments, full settlements, advance credit tracking, payment methods (Cash, bKash, Nagad, Bank, Other), and payment reversals.
+- **History & Reports:** Monthly class logs, payment logs, and live financial overview with a custom-painted donut chart.
+- **Settings & Backup:** Editable cycle length, cycle policy, currency selector, daily reminders toggle, WhatsApp payment template, JSON backup/restore, and Google Drive backup option.
+
+## Project Structure
+```plaintext
+lib/
+├── core/
+│   ├── ledger_controller.dart
+│   ├── ledger_models.dart
+│   └── ledger_scope.dart
+├── pages/
+│   ├── home_page.dart
+│   ├── student_profile_page.dart
+│   ├── record_class_page.dart
+│   ├── record_payment_page.dart
+│   ├── history_reports_page.dart
+│   └── settings_page.dart
+├── theme/
+│   └── app_theme.dart
+├── widgets/
+│   └── wave_header.dart
+└── main.dart
+```
 
 ## Quick Start
-1. Create a Flutter project or copy the `lib/` folder into your existing project.
-2. No external packages are required — everything uses pure Flutter Material 3 and `CustomPainter`.
-3. Run `flutter run`.
+```bash
+flutter pub get
+flutter test
+flutter run
+flutter build apk --release
+```

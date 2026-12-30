@@ -8,6 +8,20 @@ import '../widgets/wave_header.dart';
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
+  static const List<String> _cyclePolicies = [
+    'Carry over extra',
+    'Reset on full settlement',
+    'Fixed 12-class package',
+  ];
+
+  static const List<Map<String, String>> _currencies = [
+    {'symbol': '৳', 'code': 'BDT', 'name': 'Bangladeshi Taka'},
+    {'symbol': '\$', 'code': 'USD', 'name': 'US Dollar'},
+    {'symbol': '€', 'code': 'EUR', 'name': 'Euro'},
+    {'symbol': '₹', 'code': 'INR', 'name': 'Indian Rupee'},
+    {'symbol': '£', 'code': 'GBP', 'name': 'British Pound'},
+  ];
+
   void _editCycleClasses(BuildContext context, LedgerController ledger) {
     final ctrl = TextEditingController(
       text: '${ledger.settings.defaultCycleClasses}',
@@ -47,11 +61,122 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
+  void _selectCyclePolicy(BuildContext context, LedgerController ledger) {
+    showDialog(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Cycle policy'),
+        children: _cyclePolicies.map((policy) {
+          final selected = ledger.settings.cyclePolicy == policy;
+          return SimpleDialogOption(
+            onPressed: () {
+              ledger.updateSettings(
+                ledger.settings.copyWith(cyclePolicy: policy),
+              );
+              Navigator.of(ctx).pop();
+            },
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: selected
+                      ? AppColors.primaryBlue
+                      : AppColors.textSecondary,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  policy,
+                  style: TextStyle(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  void _selectCurrency(BuildContext context, LedgerController ledger) {
+    showDialog(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Currency'),
+        children: _currencies.map((c) {
+          final selected = ledger.settings.currencyCode == c['code'];
+          return SimpleDialogOption(
+            onPressed: () {
+              ledger.updateSettings(
+                ledger.settings.copyWith(
+                  currencySymbol: c['symbol'],
+                  currencyCode: c['code'],
+                ),
+              );
+              Navigator.of(ctx).pop();
+            },
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: selected
+                      ? AppColors.primaryBlue
+                      : AppColors.textSecondary,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '${c['symbol']} ${c['code']} — ${c['name']}',
+                  style: TextStyle(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   void _showBackupDialog(BuildContext context, LedgerController ledger) {
     final json = ledger.exportBackupJson();
     Clipboard.setData(ClipboardData(text: json));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('JSON backup copied to clipboard')),
+    );
+  }
+
+  void _showGoogleDriveBackupDialog(
+      BuildContext context, LedgerController ledger) {
+    final json = ledger.exportBackupJson();
+    Clipboard.setData(ClipboardData(text: json));
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Google Drive Backup'),
+        content: const Text(
+          'Your latest khep backup JSON has been prepared and copied to the clipboard.\n\n'
+          'To finish backing up to Google Drive, connect a Google Drive OAuth client ID in your Android build or upload the copied backup JSON to your Drive folder.',
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -147,26 +272,8 @@ class SettingsPage extends StatelessWidget {
       backgroundColor: AppColors.scaffoldBg,
       body: Column(
         children: [
-          WaveHeader(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Settings',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => _editCycleClasses(context, ledger),
-                  icon: const Icon(Icons.tune, color: Colors.white),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
-              ],
-            ),
+          const WaveHeader(
+            child: SizedBox(height: 12),
           ),
           Expanded(
             child: ListView(
@@ -184,13 +291,13 @@ class SettingsPage extends StatelessWidget {
                     _SettingsRow(
                       title: 'Cycle policy',
                       trailingText: s.cyclePolicy,
-                      onTap: () {},
+                      onTap: () => _selectCyclePolicy(context, ledger),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _SettingsRow(
                       title: 'Currency',
                       trailingText: '${s.currencySymbol} ${s.currencyCode}',
-                      onTap: () {},
+                      onTap: () => _selectCurrency(context, ledger),
                     ),
                   ],
                 ),
@@ -205,6 +312,12 @@ class SettingsPage extends StatelessWidget {
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _SettingsRow(
+                      title: 'Google Drive Backup',
+                      subtitle: 'Sync backup JSON to Google Drive',
+                      onTap: () => _showGoogleDriveBackupDialog(context, ledger),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    _SettingsRow(
                       title: 'Restore Backup',
                       onTap: () => _showRestoreDialog(context, ledger),
                     ),
@@ -214,7 +327,8 @@ class SettingsPage extends StatelessWidget {
                       onTap: () {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Use Backup Now (JSON) for full export'),
+                            content:
+                                Text('Use Backup Now (JSON) for full export'),
                           ),
                         );
                       },

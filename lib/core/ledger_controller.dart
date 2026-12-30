@@ -199,6 +199,15 @@ class LedgerController extends ChangeNotifier {
     updateStudent(student.copyWith(active: active));
   }
 
+  void deleteStudent(String studentId) {
+    _students.removeWhere((s) => s.id == studentId);
+    _classes.removeWhere((c) => c.studentId == studentId);
+    _payments.removeWhere((p) => p.studentId == studentId);
+    _cycles.removeWhere((c) => c.studentId == studentId);
+    _persist();
+    notifyListeners();
+  }
+
   // Class CRUD (preserves historical rate & soft-deletes for audit safety)
   ClassRecord recordClass({
     required String studentId,

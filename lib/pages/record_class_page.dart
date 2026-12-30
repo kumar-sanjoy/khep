@@ -127,6 +127,170 @@ class _RecordClassPageState extends State<RecordClassPage> {
     return '${s.substring(0, s.length - 3)},${s.substring(s.length - 3)}';
   }
 
+  void _editTimeValueDialog({required bool isHour}) {
+    final ctrl = TextEditingController(
+      text: isHour
+          ? _hour12.toString().padLeft(2, '0')
+          : _minute.toString().padLeft(2, '0'),
+    );
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isHour ? 'Enter Hour (1–12)' : 'Enter Minute (0–59)'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final v = int.tryParse(ctrl.text.trim());
+              if (v != null) {
+                setState(() {
+                  if (isHour && v >= 1 && v <= 12) {
+                    _hour12 = v;
+                  } else if (!isHour && v >= 0 && v <= 59) {
+                    _minute = v;
+                  }
+                });
+              }
+              Navigator.of(ctx).pop();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Set'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDigitalWheelPicker() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+      decoration: BoxDecoration(
+        color: AppColors.scaffoldBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 72,
+            height: 150,
+            child: GestureDetector(
+              onTap: () => _editTimeValueDialog(isHour: true),
+              child: ListWheelScrollView.useDelegate(
+                key: ValueKey('hour_$_hour12'),
+                controller:
+                    FixedExtentScrollController(initialItem: _hour12 - 1),
+                itemExtent: 48,
+                physics: const FixedExtentScrollPhysics(),
+                perspective: 0.003,
+                diameterRatio: 1.5,
+                onSelectedItemChanged: (idx) {
+                  setState(() => _hour12 = idx + 1);
+                },
+                childDelegate: ListWheelChildBuilderDelegate(
+                  childCount: 12,
+                  builder: (_, idx) {
+                    final val = idx + 1;
+                    final selected = val == _hour12;
+                    return Center(
+                      child: Text(
+                        val.toString().padLeft(2, '0'),
+                        style: TextStyle(
+                          fontSize: selected ? 34 : 22,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w500,
+                          color: selected
+                              ? AppColors.primaryBlue
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          const Text(
+            ':',
+            style: TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          SizedBox(
+            width: 72,
+            height: 150,
+            child: GestureDetector(
+              onTap: () => _editTimeValueDialog(isHour: false),
+              child: ListWheelScrollView.useDelegate(
+                key: ValueKey('min_$_minute'),
+                controller: FixedExtentScrollController(initialItem: _minute),
+                itemExtent: 48,
+                physics: const FixedExtentScrollPhysics(),
+                perspective: 0.003,
+                diameterRatio: 1.5,
+                onSelectedItemChanged: (idx) {
+                  setState(() => _minute = idx);
+                },
+                childDelegate: ListWheelChildBuilderDelegate(
+                  childCount: 60,
+                  builder: (_, idx) {
+                    final selected = idx == _minute;
+                    return Center(
+                      child: Text(
+                        idx.toString().padLeft(2, '0'),
+                        style: TextStyle(
+                          fontSize: selected ? 34 : 22,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w500,
+                          color: selected
+                              ? AppColors.primaryBlue
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _AmPmButton(
+                label: 'AM',
+                selected: !_isPm,
+                onTap: () => setState(() => _isPm = false),
+              ),
+              const SizedBox(height: 6),
+              _AmPmButton(
+                label: 'PM',
+                selected: _isPm,
+                onTap: () => setState(() => _isPm = true),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ledger = LedgerScope.of(context);
@@ -371,54 +535,16 @@ class _RecordClassPageState extends State<RecordClassPage> {
                         ],
                       ),
                       const Divider(height: 22, color: AppColors.divider),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          GestureDetector(
-                            onPanUpdate: (details) => _updateTimeFromClockOffset(
-                              details.localPosition,
-                              const Size(188, 198),
-                            ),
-                            onTapDown: (details) => _updateTimeFromClockOffset(
-                              details.localPosition,
-                              const Size(188, 198),
-                            ),
-                            child: SizedBox(
-                              width: 188,
-                              height: 198,
-                              child: CustomPaint(
-                                painter: _AlarmClockPainter(
-                                  hour12: _hour12,
-                                  minute: _minute,
-                                  durationMinutes: _durationMinutes,
-                                ),
-                              ),
-                            ),
+                      _buildDigitalWheelPicker(),
+                      const SizedBox(height: 6),
+                      const Center(
+                        child: Text(
+                          'Swipe up/down or tap hour/minute to type',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
                           ),
-                          const SizedBox(width: 12),
-                          Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.scaffoldBg,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.divider),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _AmPmButton(
-                                  label: 'AM',
-                                  selected: !_isPm,
-                                  onTap: () => setState(() => _isPm = false),
-                                ),
-                                _AmPmButton(
-                                  label: 'PM',
-                                  selected: _isPm,
-                                  onTap: () => setState(() => _isPm = true),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                       const Divider(height: 22, color: AppColors.divider),
                       Row(

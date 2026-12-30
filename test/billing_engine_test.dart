@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tution_ledger/core/ledger_controller.dart';
+import 'package:khep/core/ledger_controller.dart';
 
 void main() {
   group('Tuition Ledger billing acceptance tests', () {
