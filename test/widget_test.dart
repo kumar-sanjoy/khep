@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tuition_ledger_ui/main.dart';
+import 'package:tution_ledger/main.dart';
 
 void main() {
   testWidgets('Tuition Ledger app renders home dashboard', (tester) async {

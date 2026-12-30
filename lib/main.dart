@@ -42,7 +42,7 @@ class _TuitionLedgerAppState extends State<TuitionLedgerApp> {
     return LedgerScope(
       controller: _controller,
       child: MaterialApp(
-        title: 'Tuition Ledger',
+        title: 'Tution Ledger',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         home: const MainShell(),

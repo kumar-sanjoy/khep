@@ -1,5 +1,5 @@
-name: tuition_ledger_ui
-description: 5-page Flutter UI for Tuition Ledger app.
+name: tution_ledger
+description: Tution Ledger - Tuition Management & Payment Tracker.
 publish_to: 'none'
 version: 1.0.0+1
 
