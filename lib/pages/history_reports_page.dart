@@ -43,7 +43,7 @@ class _HistoryReportsPageState extends State<HistoryReportsPage> {
       body: Column(
         children: [
           WaveHeader(
-            contentHeight: 166,
+            contentHeight: 88,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -55,6 +55,10 @@ class _HistoryReportsPageState extends State<HistoryReportsPage> {
                           ? () => setState(() => _monthIndex--)
                           : null,
                       icon: const Icon(Icons.chevron_left, color: Colors.white),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
                     ),
                     Text(
                       _formatMonth(activeMonth),
@@ -69,10 +73,14 @@ class _HistoryReportsPageState extends State<HistoryReportsPage> {
                           ? () => setState(() => _monthIndex++)
                           : null,
                       icon: const Icon(Icons.chevron_right, color: Colors.white),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(

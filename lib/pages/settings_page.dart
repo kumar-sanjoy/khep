@@ -532,7 +532,7 @@ class SettingsPage extends StatelessWidget {
       body: Column(
         children: [
           WaveHeader(
-            contentHeight: 166,
+            contentHeight: 88,
             alignment: Alignment.centerLeft,
             child: _accountHeader(context, sync),
           ),

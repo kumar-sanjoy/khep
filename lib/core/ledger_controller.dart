@@ -79,6 +79,14 @@ class LedgerController extends ChangeNotifier {
     return total;
   }
 
+  int get totalReceived {
+    var total = 0;
+    for (final p in _payments) {
+      if (!p.deleted) total += p.amount;
+    }
+    return total;
+  }
+
   int get totalAdvanceCredit {
     var total = 0;
     for (final s in _students) {

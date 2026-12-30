@@ -357,8 +357,8 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final ledger = LedgerScope.of(context);
     final currency = ledger.settings.currencySymbol;
-    final report = ledger.reportForMonth(2026, 12);
     final totalOutstanding = ledger.totalOutstanding;
+    final totalReceived = ledger.totalReceived;
     final activeCount = ledger.activeStudents.length;
 
     final filteredStudents = ledger.students.where((s) {
@@ -374,61 +374,26 @@ class _HomePageState extends State<HomePage> {
         children: [
           WaveHeader(
             bottomRadius: 24,
-            contentHeight: 166,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            contentHeight: 88,
+            child: Row(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Total Outstanding',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '$currency ${formatCurrencyAmount(totalOutstanding)}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 34,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                Expanded(
+                  child: _GlassStatCard(
+                    icon: Icons.account_balance_wallet_rounded,
+                    iconBg: const Color(0xFFE08A3C),
+                    label: 'Total Outstanding',
+                    value:
+                        '$currency ${formatCurrencyAmount(totalOutstanding)}',
+                  ),
                 ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _GlassStatCard(
-                        icon: Icons.calendar_month_rounded,
-                        iconBg: const Color(0xFF4C8BF5),
-                        label: 'Earned This Month',
-                        value:
-                            '$currency ${formatCurrencyAmount(report.totalEarned)}',
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _GlassStatCard(
-                        icon: Icons.check_circle_rounded,
-                        iconBg: AppColors.green,
-                        label: 'Received This Month',
-                        value:
-                            '$currency ${formatCurrencyAmount(report.totalCollected)}',
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _GlassStatCard(
+                    icon: Icons.check_circle_rounded,
+                    iconBg: AppColors.green,
+                    label: 'Total Received',
+                    value: '$currency ${formatCurrencyAmount(totalReceived)}',
+                  ),
                 ),
               ],
             ),
