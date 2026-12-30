@@ -49,17 +49,22 @@ class LedgerController extends ChangeNotifier {
 
   // Derived financial calculations — never stored independently.
   StudentLedgerSummary summaryFor(String studentId) {
-    final student = _students.firstWhere((s) => s.id == studentId && !s.deleted);
+    final student =
+        _students.firstWhere((s) => s.id == studentId && !s.deleted);
     final studentClasses = _classes
-        .where((c) => c.studentId == studentId && !c.deleted)
+        .where(
+          (c) => c.studentId == studentId && !c.deleted && !c.scheduled,
+        )
         .toList(growable: false);
     final totalEarned =
         studentClasses.fold<int>(0, (sum, c) => sum + c.rateAtTime);
     final totalReceived = _payments
         .where((p) => p.studentId == studentId && !p.deleted)
         .fold<int>(0, (sum, p) => sum + p.amount);
-    final outstanding = totalEarned > totalReceived ? totalEarned - totalReceived : 0;
-    final advanceCredit = totalReceived > totalEarned ? totalReceived - totalEarned : 0;
+    final outstanding =
+        totalEarned > totalReceived ? totalEarned - totalReceived : 0;
+    final advanceCredit =
+        totalReceived > totalEarned ? totalReceived - totalEarned : 0;
 
     return StudentLedgerSummary(
       student: student,
@@ -97,11 +102,16 @@ class LedgerController extends ChangeNotifier {
 
   MonthlyReport reportForMonth(int year, int month) {
     final monthClasses = _classes.where(
-      (c) => !c.deleted && c.dateTime.year == year && c.dateTime.month == month,
+      (c) =>
+          !c.deleted &&
+          !c.scheduled &&
+          c.dateTime.year == year &&
+          c.dateTime.month == month,
     );
     final earned = monthClasses.fold<int>(0, (sum, c) => sum + c.rateAtTime);
     final collected = _payments
-        .where((p) => !p.deleted && p.date.year == year && p.date.month == month)
+        .where(
+            (p) => !p.deleted && p.date.year == year && p.date.month == month)
         .fold<int>(0, (sum, p) => sum + p.amount);
 
     return MonthlyReport(
@@ -114,24 +124,35 @@ class LedgerController extends ChangeNotifier {
   }
 
   List<ClassRecord> classesForStudent(String studentId) {
-    final list = _classes
-        .where((c) => c.studentId == studentId && !c.deleted)
-        .toList();
+    final list =
+        _classes.where((c) => c.studentId == studentId && !c.deleted).toList();
     list.sort((a, b) => b.dateTime.compareTo(a.dateTime));
     return list;
   }
 
+  /// Upcoming/scheduled reminder classes across all students, soonest first.
+  List<ClassRecord> get scheduledClasses {
+    final list = _classes.where((c) => !c.deleted && c.scheduled).toList();
+    list.sort((a, b) => a.dateTime.compareTo(b.dateTime));
+    return list;
+  }
+
   List<PaymentRecord> paymentsForStudent(String studentId) {
-    final list = _payments
-        .where((p) => p.studentId == studentId && !p.deleted)
-        .toList();
+    final list =
+        _payments.where((p) => p.studentId == studentId && !p.deleted).toList();
     list.sort((a, b) => b.date.compareTo(a.date));
     return list;
   }
 
   List<ClassRecord> classesForMonth(int year, int month) {
     final list = _classes
-        .where((c) => !c.deleted && c.dateTime.year == year && c.dateTime.month == month)
+        .where(
+          (c) =>
+              !c.deleted &&
+              !c.scheduled &&
+              c.dateTime.year == year &&
+              c.dateTime.month == month,
+        )
         .toList();
     list.sort((a, b) => b.dateTime.compareTo(a.dateTime));
     return list;
@@ -139,7 +160,8 @@ class LedgerController extends ChangeNotifier {
 
   List<PaymentRecord> paymentsForMonth(int year, int month) {
     final list = _payments
-        .where((p) => !p.deleted && p.date.year == year && p.date.month == month)
+        .where(
+            (p) => !p.deleted && p.date.year == year && p.date.month == month)
         .toList();
     list.sort((a, b) => b.date.compareTo(a.date));
     return list;
@@ -176,17 +198,21 @@ class LedgerController extends ChangeNotifier {
     required String institution,
     required int ratePerClass,
     int? cycleClasses,
+    int? defaultTimeMinutes,
     String notes = '',
   }) {
     final student = StudentRecord(
       id: _nextId('stu'),
       name: name.trim(),
       classAndSubjects: classAndSubjects.trim(),
-      shortClass: shortClass.trim().isNotEmpty ? shortClass.trim() : classAndSubjects.trim(),
+      shortClass: shortClass.trim().isNotEmpty
+          ? shortClass.trim()
+          : classAndSubjects.trim(),
       phone: phone.trim(),
       institution: institution.trim(),
       ratePerClass: ratePerClass,
       cycleClasses: cycleClasses ?? _settings.defaultCycleClasses,
+      defaultTimeMinutes: defaultTimeMinutes ?? 990,
       notes: notes.trim(),
       colorIndex: _students.length,
       createdAt: DateTime.now(),
@@ -251,6 +277,7 @@ class LedgerController extends ChangeNotifier {
     required int durationMinutes,
     required String subject,
     String notes = '',
+    bool scheduled = false,
   }) {
     final student = _students.firstWhere((s) => s.id == studentId);
     final cycle = _activeCycleFor(student, dateTime);
@@ -263,6 +290,7 @@ class LedgerController extends ChangeNotifier {
       notes: notes,
       rateAtTime: student.ratePerClass,
       billingCycleId: cycle.id,
+      scheduled: scheduled,
       updatedAt: DateTime.now(),
     );
     _classes.add(record);
@@ -283,6 +311,21 @@ class LedgerController extends ChangeNotifier {
     final idx = _classes.indexWhere((c) => c.id == classId);
     if (idx == -1) return;
     _classes[idx] = _classes[idx].copyWith(deleted: true);
+    _persist();
+    notifyListeners();
+  }
+
+  /// Confirms a scheduled reminder as an actually completed class.
+  void markClassCompleted(String classId) {
+    final idx = _classes.indexWhere((c) => c.id == classId);
+    if (idx == -1) return;
+    final record = _classes[idx];
+    final student = findStudent(record.studentId);
+    _classes[idx] = record.copyWith(
+      scheduled: false,
+      rateAtTime: student?.ratePerClass ?? record.rateAtTime,
+      updatedAt: DateTime.now(),
+    );
     _persist();
     notifyListeners();
   }
@@ -396,15 +439,12 @@ class LedgerController extends ChangeNotifier {
     final paymentMap = asMap(data['payments']);
     final cycleMap = asMap(data['cycles']);
 
-    final newStudents = studentMap.values
-        .map((e) => StudentRecord.fromJson(asMap(e)))
-        .toList();
-    final newClasses = classMap.values
-        .map((e) => ClassRecord.fromJson(asMap(e)))
-        .toList();
-    final newPayments = paymentMap.values
-        .map((e) => PaymentRecord.fromJson(asMap(e)))
-        .toList();
+    final newStudents =
+        studentMap.values.map((e) => StudentRecord.fromJson(asMap(e))).toList();
+    final newClasses =
+        classMap.values.map((e) => ClassRecord.fromJson(asMap(e))).toList();
+    final newPayments =
+        paymentMap.values.map((e) => PaymentRecord.fromJson(asMap(e))).toList();
     final newCycles = cycleMap.values
         .map((e) => BillingCycleRecord.fromJson(asMap(e)))
         .toList();

@@ -4,6 +4,7 @@ import '../core/ledger_models.dart';
 import '../core/ledger_scope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/wave_header.dart';
+import '../widgets/default_time_picker_field.dart';
 import 'record_class_page.dart';
 import 'record_payment_page.dart';
 
@@ -20,11 +21,22 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
   int _bottomTab = 0;
 
   static const List<String> _monthNames = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
-  String _formatDate(DateTime d) => '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
+  String _formatDate(DateTime d) =>
+      '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
 
   void _openRecordPayment(StudentLedgerSummary summary) {
     showModalBottomSheet(
@@ -43,6 +55,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     final rateCtrl = TextEditingController(text: '${s.ratePerClass}');
     final cycleCtrl = TextEditingController(text: '${s.cycleClasses}');
     final notesCtrl = TextEditingController(text: s.notes);
+    var defaultMinutes = s.defaultTimeMinutes;
 
     showDialog(
       context: context,
@@ -58,7 +71,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               ),
               TextField(
                 controller: subjectsCtrl,
-                decoration: const InputDecoration(labelText: 'Class & Subjects'),
+                decoration:
+                    const InputDecoration(labelText: 'Class & Subjects'),
               ),
               TextField(
                 controller: phoneCtrl,
@@ -80,6 +94,12 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Cycle Classes'),
               ),
+              const SizedBox(height: 10),
+              DefaultTimePickerField(
+                initialMinutes: defaultMinutes,
+                onChanged: (v) => defaultMinutes = v,
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: notesCtrl,
                 decoration: const InputDecoration(labelText: 'Notes'),
@@ -95,15 +115,19 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
           ElevatedButton(
             onPressed: () {
               final rate = int.tryParse(rateCtrl.text.trim()) ?? s.ratePerClass;
-              final cycle = int.tryParse(cycleCtrl.text.trim()) ?? s.cycleClasses;
+              final cycle =
+                  int.tryParse(cycleCtrl.text.trim()) ?? s.cycleClasses;
               ledger.updateStudent(s.copyWith(
-                name: nameCtrl.text.trim().isEmpty ? s.name : nameCtrl.text.trim(),
+                name: nameCtrl.text.trim().isEmpty
+                    ? s.name
+                    : nameCtrl.text.trim(),
                 classAndSubjects: subjectsCtrl.text.trim(),
                 shortClass: subjectsCtrl.text.trim(),
                 phone: phoneCtrl.text.trim(),
                 institution: instCtrl.text.trim(),
                 ratePerClass: rate > 0 ? rate : s.ratePerClass,
                 cycleClasses: cycle > 0 ? cycle : s.cycleClasses,
+                defaultTimeMinutes: defaultMinutes,
                 notes: notesCtrl.text.trim(),
               ));
               Navigator.of(ctx).pop();
@@ -166,9 +190,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                       itemBuilder: (_) => [
                         PopupMenuItem(
                           value: 'toggle_active',
-                          child: Text(s.active
-                              ? 'Mark as Inactive'
-                              : 'Mark as Active'),
+                          child: Text(
+                              s.active ? 'Mark as Inactive' : 'Mark as Active'),
                         ),
                       ],
                     ),
@@ -274,7 +297,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                           ),
                           const Text(
                             'Outstanding Payment',
-                            style: TextStyle(color: Colors.white70, fontSize: 12),
+                            style:
+                                TextStyle(color: Colors.white70, fontSize: 12),
                           ),
                         ],
                       ),
@@ -330,9 +354,12 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
         unselectedItemColor: AppColors.textSecondary,
         backgroundColor: Colors.white,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Overview'),
-          BottomNavigationBarItem(icon: Icon(Icons.access_time), label: 'Classes'),
-          BottomNavigationBarItem(icon: Icon(Icons.credit_card), label: 'Payments'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.home_rounded), label: 'Overview'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.access_time), label: 'Classes'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.credit_card), label: 'Payments'),
         ],
       ),
     );
@@ -395,6 +422,47 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
             ],
           ),
         ),
+        if (classes.any((c) => c.scheduled))
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.orangeLight,
+                borderRadius: BorderRadius.circular(16),
+                border:
+                    Border.all(color: AppColors.orange.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.notifications_active_outlined,
+                      color: AppColors.orange, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: classes
+                          .where((c) => c.scheduled)
+                          .take(3)
+                          .map((c) => Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 1),
+                                child: Text(
+                                  'Upcoming: ${_formatDate(c.dateTime)} · ${formatMinutesAsClock(c.dateTime.hour * 60 + c.dateTime.minute)} · ${c.subject}',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         const SizedBox(height: 12),
 
         // Billing Progress card
@@ -497,7 +565,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
             iconBg: AppColors.greenLight,
             iconColor: AppColors.green,
             title: 'Class Completed',
-            subtitle: '${_formatDate(classes.first.dateTime)} · ${classes.first.subject}',
+            subtitle:
+                '${_formatDate(classes.first.dateTime)} · ${classes.first.subject}',
             amount: '$currency${classes.first.rateAtTime}',
             amountColor: AppColors.textPrimary,
           ),
@@ -515,12 +584,12 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
             title: payments.first.isReversal
                 ? 'Payment Reversed'
                 : 'Payment Received',
-            subtitle: '${_formatDate(payments.first.date)} · ${payments.first.method}',
+            subtitle:
+                '${_formatDate(payments.first.date)} · ${payments.first.method}',
             amount:
                 '${payments.first.amount >= 0 ? '+' : ''}$currency${formatCurrencyAmount(payments.first.amount)}',
-            amountColor: payments.first.amount >= 0
-                ? AppColors.green
-                : AppColors.red,
+            amountColor:
+                payments.first.amount >= 0 ? AppColors.green : AppColors.red,
           ),
         if (classes.length > 1)
           _ActivityTile(
@@ -528,7 +597,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
             iconBg: AppColors.greenLight,
             iconColor: AppColors.green,
             title: 'Class Completed',
-            subtitle: '${_formatDate(classes[1].dateTime)} · ${classes[1].subject}',
+            subtitle:
+                '${_formatDate(classes[1].dateTime)} · ${classes[1].subject}',
             amount: '$currency${classes[1].rateAtTime}',
             amountColor: AppColors.textPrimary,
           ),
@@ -621,7 +691,8 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               const CircleAvatar(
                 radius: 18,
                 backgroundColor: AppColors.greenLight,
-                child: Icon(Icons.check_circle, color: AppColors.green, size: 18),
+                child:
+                    Icon(Icons.check_circle, color: AppColors.green, size: 18),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -634,9 +705,12 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                           fontWeight: FontWeight.w700, fontSize: 14),
                     ),
                     Text(
-                      '${_formatDate(c.dateTime)} · ${c.durationMinutes} min',
-                      style: const TextStyle(
-                          color: AppColors.textSecondary, fontSize: 12),
+                      '${c.scheduled ? 'Upcoming · ' : ''}${_formatDate(c.dateTime)} · ${c.durationMinutes} min',
+                      style: TextStyle(
+                          color: c.scheduled
+                              ? AppColors.orange
+                              : AppColors.textSecondary,
+                          fontSize: 12),
                     ),
                     if (c.notes.isNotEmpty)
                       Text(
@@ -649,10 +723,28 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
                   ],
                 ),
               ),
-              Text(
-                '$currency${c.rateAtTime}',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-              ),
+              if (c.scheduled)
+                const Text(
+                  'Reminder',
+                  style: TextStyle(
+                    color: AppColors.orange,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                )
+              else
+                Text(
+                  '$currency${c.rateAtTime}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+              if (c.scheduled)
+                IconButton(
+                  tooltip: 'Mark as completed',
+                  icon: const Icon(Icons.check_circle_outline,
+                      size: 19, color: AppColors.green),
+                  onPressed: () => ledger.markClassCompleted(c.id),
+                ),
               IconButton(
                 icon: const Icon(Icons.delete_outline,
                     size: 19, color: AppColors.textSecondary),

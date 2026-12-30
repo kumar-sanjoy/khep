@@ -16,16 +16,18 @@ class RecordClassPage extends StatefulWidget {
 }
 
 class _RecordClassPageState extends State<RecordClassPage> {
-  // Date state (defaults to Wednesday, 30 Dec 2026 to match design)
-  DateTime _displayedMonth = DateTime(2026, 12, 1);
-  DateTime _selectedDate = DateTime(2026, 12, 30);
-  final DateTime _todayRef = DateTime(2026, 12, 30);
+  // Date state
+  late DateTime _displayedMonth;
+  late DateTime _selectedDate;
+  late final DateTime _todayRef;
+  final Set<DateTime> _batchDates = {};
 
-  // Time state (defaults to 04:30 PM, 1.5 hours)
+  // Time state (initialized from student's default class time)
   int _hour12 = 4; // 1..12
   int _minute = 30; // 0..59
   bool _isPm = true;
   int _durationMinutes = 90; // 60, 90, 120
+  bool _saveAsUpcoming = false;
 
   // Class Details state
   String _selectedSubject = 'Physics';
@@ -41,6 +43,21 @@ class _RecordClassPageState extends State<RecordClassPage> {
   );
 
   int _bottomNavIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _todayRef = DateTime(now.year, now.month, now.day);
+    _selectedDate = _todayRef;
+    _displayedMonth = DateTime(now.year, now.month, 1);
+    final defaultMinutes =
+        widget.summary.student.defaultTimeMinutes.clamp(0, 23 * 60 + 59);
+    final h24 = defaultMinutes ~/ 60;
+    _isPm = h24 >= 12;
+    _hour12 = h24 % 12 == 0 ? 12 : h24 % 12;
+    _minute = defaultMinutes % 60;
+  }
 
   @override
   void dispose() {
@@ -254,7 +271,7 @@ class _RecordClassPageState extends State<RecordClassPage> {
                 controller:
                     FixedExtentScrollController(initialItem: _hour12 - 1),
                 itemExtent: 48,
-                physics: const FixedExtentScrollPhysics(),
+                physics: const _AdaptiveWheelScrollPhysics(),
                 perspective: 0.003,
                 diameterRatio: 1.5,
                 onSelectedItemChanged: (idx) {
@@ -300,7 +317,7 @@ class _RecordClassPageState extends State<RecordClassPage> {
                 key: ValueKey('min_$_minute'),
                 controller: FixedExtentScrollController(initialItem: _minute),
                 itemExtent: 48,
-                physics: const FixedExtentScrollPhysics(),
+                physics: const _AdaptiveWheelScrollPhysics(),
                 perspective: 0.003,
                 diameterRatio: 1.5,
                 onSelectedItemChanged: (idx) {
@@ -361,8 +378,18 @@ class _RecordClassPageState extends State<RecordClassPage> {
     final endTimeStr =
         _formatMinutesAsTime(_startTotalMinutes + _durationMinutes);
     final yesterdayRef = _todayRef.subtract(const Duration(days: 1));
-    final classDates = ledger.activeClasses
-        .where((c) => c.studentId == s.id)
+    final studentClasses =
+        ledger.activeClasses.where((c) => c.studentId == s.id).toList();
+    final classDates = studentClasses
+        .where((c) => !c.scheduled)
+        .map((c) => DateTime(
+              c.dateTime.year,
+              c.dateTime.month,
+              c.dateTime.day,
+            ))
+        .toSet();
+    final scheduledDates = studentClasses
+        .where((c) => c.scheduled)
         .map((c) => DateTime(
               c.dateTime.year,
               c.dateTime.month,
@@ -523,13 +550,79 @@ class _RecordClassPageState extends State<RecordClassPage> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      _buildCalendarGrid(classDates),
+                      _buildCalendarGrid(
+                        classDates: classDates,
+                        scheduledDates: scheduledDates,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          _CalendarLegendDot(
+                            color: AppColors.green,
+                            label: 'Taken',
+                          ),
+                          const SizedBox(width: 14),
+                          const _CalendarLegendDot(
+                            color: AppColors.orange,
+                            label: 'Upcoming',
+                          ),
+                          const Spacer(),
+                          const Text(
+                            'Long-press to select multiple dates',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_batchDates.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.infoBg,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              Text(
+                                '${_batchDates.length} dates selected',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryBlue,
+                                ),
+                              ),
+                              const Spacer(),
+                              TextButton(
+                                onPressed: () =>
+                                    setState(() => _batchDates.clear()),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(0, 28),
+                                ),
+                                child: const Text(
+                                  'Clear',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const Divider(height: 22, color: AppColors.divider),
                       Row(
                         children: [
                           Expanded(
                             child: Text(
-                              _formatFullDate(_selectedDate),
+                              _batchDates.isNotEmpty
+                                  ? '${_batchDates.length} dates selected'
+                                  : _formatFullDate(_selectedDate),
                               style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
@@ -756,56 +849,137 @@ class _RecordClassPageState extends State<RecordClassPage> {
                 ),
                 const SizedBox(height: 16),
 
-                // Save Class Button
-                SizedBox(
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      final h24 = (_hour12 % 12) + (_isPm ? 12 : 0);
-                      final classDateTime = DateTime(
-                        _selectedDate.year,
-                        _selectedDate.month,
-                        _selectedDate.day,
-                        h24,
-                        _minute,
-                      );
-                      ledger.recordClass(
-                        studentId: s.id,
-                        dateTime: classDateTime,
-                        durationMinutes: _durationMinutes,
-                        subject: _selectedSubject,
-                        notes: _topicsController.text.trim(),
-                      );
-                      Navigator.of(context).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Class recorded for ${s.name} ($_selectedSubject · $startTimeStr)',
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(
-                      Icons.check_circle_outline,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    label: const Text(
-                      'Save Class',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryBlue,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      elevation: 0,
+                // Upcoming reminder toggle
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color:
+                        _saveAsUpcoming ? AppColors.orangeLight : Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _saveAsUpcoming
+                          ? AppColors.orange
+                          : AppColors.divider,
                     ),
                   ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.notifications_active_outlined,
+                        size: 19,
+                        color: _saveAsUpcoming
+                            ? AppColors.orange
+                            : AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Upcoming class / reminder',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              "Won't add to due until completed",
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: _saveAsUpcoming,
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: AppColors.orange,
+                        onChanged: (v) => setState(() => _saveAsUpcoming = v),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Save Button
+                Builder(
+                  builder: (_) {
+                    final dates = _batchDates.isNotEmpty
+                        ? (_batchDates.toList()..sort())
+                        : <DateTime>[_selectedDate];
+                    final count = dates.length;
+                    final h24 = (_hour12 % 12) + (_isPm ? 12 : 0);
+                    final String label;
+                    if (_saveAsUpcoming) {
+                      label = count > 1
+                          ? 'Schedule $count Reminders'
+                          : 'Schedule Reminder';
+                    } else {
+                      label = count > 1 ? 'Save $count Classes' : 'Save Class';
+                    }
+                    return SizedBox(
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          for (final d in dates) {
+                            final classDateTime = DateTime(
+                              d.year,
+                              d.month,
+                              d.day,
+                              h24,
+                              _minute,
+                            );
+                            ledger.recordClass(
+                              studentId: s.id,
+                              dateTime: classDateTime,
+                              durationMinutes: _durationMinutes,
+                              subject: _selectedSubject,
+                              notes: _topicsController.text.trim(),
+                              scheduled: _saveAsUpcoming,
+                            );
+                          }
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                _saveAsUpcoming
+                                    ? '$count reminder${count > 1 ? 's' : ''} scheduled for ${s.name} ($_selectedSubject · $startTimeStr)'
+                                    : 'Class${count > 1 ? 'es' : ''} recorded for ${s.name} ($count × $_selectedSubject · $startTimeStr)',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: Icon(
+                          _saveAsUpcoming
+                              ? Icons.notifications_active_outlined
+                              : Icons.check_circle_outline,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        label: Text(
+                          label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _saveAsUpcoming
+                              ? AppColors.orange
+                              : AppColors.primaryBlue,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          elevation: 0,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -833,7 +1007,20 @@ class _RecordClassPageState extends State<RecordClassPage> {
     );
   }
 
-  Widget _buildCalendarGrid(Set<DateTime> classDates) {
+  void _toggleBatchDate(DateTime date) {
+    final normalized = DateTime(date.year, date.month, date.day);
+    if (_batchDates.contains(normalized)) {
+      _batchDates.remove(normalized);
+    } else {
+      _batchDates.add(normalized);
+    }
+    _selectedDate = normalized;
+  }
+
+  Widget _buildCalendarGrid({
+    required Set<DateTime> classDates,
+    required Set<DateTime> scheduledDates,
+  }) {
     const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final firstDay = DateTime(_displayedMonth.year, _displayedMonth.month, 1);
     final daysInMonth =
@@ -882,15 +1069,29 @@ class _RecordClassPageState extends State<RecordClassPage> {
                           _displayedMonth.month,
                           dayNum,
                         );
-                        final isSelected = _isSameDay(date, _selectedDate);
+                        final isPrimary = _isSameDay(date, _selectedDate);
+                        final isBatch = _batchDates.contains(date);
                         final hasClass = classDates.contains(date);
+                        final hasScheduled = scheduledDates.contains(date);
+                        final isHighlighted = isPrimary || isBatch;
 
                         return GestureDetector(
-                          onTap: () => setState(() => _selectedDate = date),
+                          onTap: () {
+                            setState(() {
+                              if (_batchDates.isNotEmpty) {
+                                _toggleBatchDate(date);
+                              } else {
+                                _selectedDate = date;
+                              }
+                            });
+                          },
+                          onLongPress: () {
+                            setState(() => _toggleBatchDate(date));
+                          },
                           child: Container(
                             height: 32,
                             alignment: Alignment.center,
-                            decoration: isSelected
+                            decoration: isHighlighted
                                 ? const BoxDecoration(
                                     color: AppColors.primaryBlue,
                                     shape: BoxShape.circle,
@@ -900,19 +1101,31 @@ class _RecordClassPageState extends State<RecordClassPage> {
                                         color: AppColors.greenLight,
                                         shape: BoxShape.circle,
                                       )
-                                    : null,
+                                    : hasScheduled
+                                        ? BoxDecoration(
+                                            color: AppColors.orangeLight,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: AppColors.orange,
+                                              width: 1.2,
+                                            ),
+                                          )
+                                        : null,
                             child: Text(
                               '$dayNum',
                               style: TextStyle(
                                 fontSize: 13.5,
-                                fontWeight: isSelected || hasClass
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: isSelected
+                                fontWeight:
+                                    isHighlighted || hasClass || hasScheduled
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                color: isHighlighted
                                     ? Colors.white
                                     : hasClass
                                         ? AppColors.green
-                                        : AppColors.textPrimary,
+                                        : hasScheduled
+                                            ? AppColors.orange
+                                            : AppColors.textPrimary,
                               ),
                             ),
                           ),
@@ -949,6 +1162,36 @@ class _SectionCard extends StatelessWidget {
         ],
       ),
       child: child,
+    );
+  }
+}
+
+class _CalendarLegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _CalendarLegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1254,4 +1497,30 @@ class _AlarmClockPainter extends CustomPainter {
       oldDelegate.hour12 != hour12 ||
       oldDelegate.minute != minute ||
       oldDelegate.durationMinutes != durationMinutes;
+}
+
+/// Fixed-extent wheel physics that scales drag and fling velocity so a fast
+/// swipe travels several items while slow drags stay precise.
+class _AdaptiveWheelScrollPhysics extends FixedExtentScrollPhysics {
+  const _AdaptiveWheelScrollPhysics({super.parent});
+
+  @override
+  _AdaptiveWheelScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return _AdaptiveWheelScrollPhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    final speed = velocity.abs();
+    double boost = 1.0;
+    if (speed > 250) {
+      // Progressive boost: faster flings jump much further.
+      final factor = ((speed - 250) / 1800).clamp(0.0, 4.0);
+      boost = 1.0 + factor * 2.4;
+    }
+    return super.createBallisticSimulation(position, velocity * boost);
+  }
 }

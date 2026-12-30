@@ -4,6 +4,7 @@ import '../core/ledger_models.dart';
 import '../core/ledger_scope.dart';
 import '../theme/app_theme.dart';
 import '../widgets/wave_header.dart';
+import '../widgets/default_time_picker_field.dart';
 import 'student_profile_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -34,6 +35,7 @@ class _HomePageState extends State<HomePage> {
     final rateCtrl = TextEditingController(text: '200');
     final cycleCtrl =
         TextEditingController(text: '${ledger.settings.defaultCycleClasses}');
+    var defaultMinutes = 16 * 60 + 30;
 
     showModalBottomSheet(
       context: context,
@@ -94,8 +96,7 @@ class _HomePageState extends State<HomePage> {
                         controller: rateCtrl,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
-                          labelText:
-                              'Rate (${ledger.settings.currencySymbol})',
+                          labelText: 'Rate (${ledger.settings.currencySymbol})',
                           border: const OutlineInputBorder(),
                         ),
                       ),
@@ -112,6 +113,11 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                DefaultTimePickerField(
+                  initialMinutes: defaultMinutes,
+                  onChanged: (v) => defaultMinutes = v,
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -158,6 +164,7 @@ class _HomePageState extends State<HomePage> {
                         institution: instCtrl.text.trim(),
                         ratePerClass: rate > 0 ? rate : 200,
                         cycleClasses: cycle > 0 ? cycle : 12,
+                        defaultTimeMinutes: defaultMinutes,
                       );
                       Navigator.of(ctx).pop();
                     },
@@ -193,6 +200,7 @@ class _HomePageState extends State<HomePage> {
     final instCtrl = TextEditingController(text: s.institution);
     final rateCtrl = TextEditingController(text: '${s.ratePerClass}');
     final cycleCtrl = TextEditingController(text: '${s.cycleClasses}');
+    var defaultMinutes = s.defaultTimeMinutes;
 
     showDialog(
       context: context,
@@ -230,6 +238,11 @@ class _HomePageState extends State<HomePage> {
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Cycle Classes'),
               ),
+              const SizedBox(height: 10),
+              DefaultTimePickerField(
+                initialMinutes: defaultMinutes,
+                onChanged: (v) => defaultMinutes = v,
+              ),
             ],
           ),
         ),
@@ -253,6 +266,7 @@ class _HomePageState extends State<HomePage> {
                 institution: instCtrl.text.trim(),
                 ratePerClass: rate > 0 ? rate : s.ratePerClass,
                 cycleClasses: cycle > 0 ? cycle : s.cycleClasses,
+                defaultTimeMinutes: defaultMinutes,
               ));
               Navigator.of(ctx).pop();
             },
@@ -360,6 +374,7 @@ class _HomePageState extends State<HomePage> {
     final totalOutstanding = ledger.totalOutstanding;
     final totalReceived = ledger.totalReceived;
     final activeCount = ledger.activeStudents.length;
+    final reminders = ledger.scheduledClasses;
 
     final filteredStudents = ledger.students.where((s) {
       if (_searchQuery.isEmpty) return true;
@@ -402,6 +417,124 @@ class _HomePageState extends State<HomePage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
               children: [
+                if (reminders.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.notifications_active_outlined,
+                        size: 19,
+                        color: AppColors.orange,
+                      ),
+                      const SizedBox(width: 6),
+                      const Text(
+                        'Upcoming Reminders',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.orangeLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${reminders.length}',
+                          style: const TextStyle(
+                            color: AppColors.orange,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ...reminders.take(5).map((c) {
+                    final student = ledger.findStudent(c.studentId);
+                    if (student == null) return const SizedBox.shrink();
+                    final d = c.dateTime;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => StudentProfilePage(
+                                  studentId: student.id,
+                                ),
+                              ),
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.orangeLight,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.alarm,
+                                    size: 18,
+                                    color: AppColors.orange,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${student.name} · ${c.subject}',
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${d.day}/${d.month}/${d.year} · ${formatMinutesAsClock(d.hour * 60 + d.minute)}',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_right,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 10),
+                ],
                 Row(
                   children: [
                     const Text(

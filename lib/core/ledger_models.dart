@@ -10,6 +10,7 @@ class StudentRecord {
   final String institution;
   final int ratePerClass;
   final int cycleClasses;
+  final int defaultTimeMinutes;
   final bool active;
   final String notes;
   final int colorIndex;
@@ -26,6 +27,7 @@ class StudentRecord {
     required this.institution,
     required this.ratePerClass,
     required this.cycleClasses,
+    this.defaultTimeMinutes = 990,
     this.active = true,
     this.notes = '',
     this.colorIndex = 0,
@@ -34,7 +36,8 @@ class StudentRecord {
     this.deleted = false,
   }) : updatedAt = updatedAt ?? createdAt;
 
-  String get initial => name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
+  String get initial =>
+      name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
 
   Color get avatarBg {
     switch (colorIndex % 3) {
@@ -66,6 +69,7 @@ class StudentRecord {
     String? institution,
     int? ratePerClass,
     int? cycleClasses,
+    int? defaultTimeMinutes,
     bool? active,
     String? notes,
     int? colorIndex,
@@ -81,6 +85,7 @@ class StudentRecord {
       institution: institution ?? this.institution,
       ratePerClass: ratePerClass ?? this.ratePerClass,
       cycleClasses: cycleClasses ?? this.cycleClasses,
+      defaultTimeMinutes: defaultTimeMinutes ?? this.defaultTimeMinutes,
       active: active ?? this.active,
       notes: notes ?? this.notes,
       colorIndex: colorIndex ?? this.colorIndex,
@@ -99,6 +104,7 @@ class StudentRecord {
         'institution': institution,
         'ratePerClass': ratePerClass,
         'cycleClasses': cycleClasses,
+        'defaultTimeMinutes': defaultTimeMinutes,
         'active': active,
         'notes': notes,
         'colorIndex': colorIndex,
@@ -116,6 +122,8 @@ class StudentRecord {
         institution: json['institution'] as String? ?? '',
         ratePerClass: (json['ratePerClass'] as num?)?.toInt() ?? 200,
         cycleClasses: (json['cycleClasses'] as num?)?.toInt() ?? 12,
+        defaultTimeMinutes:
+            (json['defaultTimeMinutes'] as num?)?.toInt() ?? 990,
         active: json['active'] as bool? ?? true,
         notes: json['notes'] as String? ?? '',
         colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,
@@ -133,10 +141,14 @@ class ClassRecord {
   final int durationMinutes;
   final String subject;
   final String notes;
+
   /// Historical rate captured when the class was recorded.
   /// Changing the student's rate later never mutates past class earnings.
   final int rateAtTime;
   final String billingCycleId;
+
+  /// Scheduled/upcoming reminder class: excluded from due and earnings until completed.
+  final bool scheduled;
   final bool deleted;
   final DateTime updatedAt;
 
@@ -149,6 +161,7 @@ class ClassRecord {
     this.notes = '',
     required this.rateAtTime,
     required this.billingCycleId,
+    this.scheduled = false,
     this.deleted = false,
     DateTime? updatedAt,
   }) : updatedAt = updatedAt ?? dateTime;
@@ -160,6 +173,7 @@ class ClassRecord {
     String? notes,
     int? rateAtTime,
     String? billingCycleId,
+    bool? scheduled,
     bool? deleted,
     DateTime? updatedAt,
   }) {
@@ -172,6 +186,7 @@ class ClassRecord {
       notes: notes ?? this.notes,
       rateAtTime: rateAtTime ?? this.rateAtTime,
       billingCycleId: billingCycleId ?? this.billingCycleId,
+      scheduled: scheduled ?? this.scheduled,
       deleted: deleted ?? this.deleted,
       updatedAt: updatedAt ?? DateTime.now(),
     );
@@ -186,6 +201,7 @@ class ClassRecord {
         'notes': notes,
         'rateAtTime': rateAtTime,
         'billingCycleId': billingCycleId,
+        'scheduled': scheduled,
         'deleted': deleted,
         'updatedAt': updatedAt.toIso8601String(),
       };
@@ -199,6 +215,7 @@ class ClassRecord {
         notes: json['notes'] as String? ?? '',
         rateAtTime: (json['rateAtTime'] as num?)?.toInt() ?? 200,
         billingCycleId: json['billingCycleId'] as String? ?? 'cycle_default',
+        scheduled: json['scheduled'] as bool? ?? false,
         deleted: json['deleted'] as bool? ?? false,
         updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       );
@@ -207,6 +224,7 @@ class ClassRecord {
 class PaymentRecord {
   final String id;
   final String studentId;
+
   /// Positive for received payments, negative for reversals/refunds.
   final int amount;
   final DateTime date;
@@ -400,7 +418,8 @@ class AppSettings {
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
-        defaultCycleClasses: (json['defaultCycleClasses'] as num?)?.toInt() ?? 12,
+        defaultCycleClasses:
+            (json['defaultCycleClasses'] as num?)?.toInt() ?? 12,
         cyclePolicy: json['cyclePolicy'] as String? ?? 'Carry over extra',
         currencySymbol: json['currencySymbol'] as String? ?? '৳',
         currencyCode: json['currencyCode'] as String? ?? 'BDT',
@@ -434,8 +453,9 @@ class StudentLedgerSummary {
   });
 
   bool get isPaid => outstanding <= 0;
-  int get extraClasses =>
-      classesTaken > student.cycleClasses ? classesTaken - student.cycleClasses : 0;
+  int get extraClasses => classesTaken > student.cycleClasses
+      ? classesTaken - student.cycleClasses
+      : 0;
 
   Color get progressColor {
     if (isPaid) return AppColors.green;
@@ -461,7 +481,8 @@ class MonthlyReport {
     required this.classesCount,
   });
 
-  int get outstanding => totalEarned > totalCollected ? totalEarned - totalCollected : 0;
+  int get outstanding =>
+      totalEarned > totalCollected ? totalEarned - totalCollected : 0;
   double get receivedRatio =>
       totalEarned > 0 ? (totalCollected / totalEarned).clamp(0.0, 1.0) : 0.0;
 }
