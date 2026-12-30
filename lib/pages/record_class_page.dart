@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/ledger_models.dart';
 import '../core/ledger_scope.dart';
 import '../theme/app_theme.dart';
@@ -48,17 +49,43 @@ class _RecordClassPageState extends State<RecordClassPage> {
   }
 
   static const List<String> _monthNames = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
   static const List<String> _shortMonths = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   static const List<String> _weekdayNames = [
-    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
   ];
 
   String _formatFullDate(DateTime d) {
@@ -128,49 +155,81 @@ class _RecordClassPageState extends State<RecordClassPage> {
   }
 
   void _editTimeValueDialog({required bool isHour}) {
-    final ctrl = TextEditingController(
-      text: isHour
-          ? _hour12.toString().padLeft(2, '0')
-          : _minute.toString().padLeft(2, '0'),
-    );
+    final initial = isHour
+        ? _hour12.toString().padLeft(2, '0')
+        : _minute.toString().padLeft(2, '0');
+    final ctrl = TextEditingController(text: initial)
+      ..selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: initial.length,
+      );
+
+    void applyValue() {
+      final text = ctrl.text.trim();
+      if (text.isEmpty) return;
+      final v = int.tryParse(text);
+      if (v == null) return;
+      setState(() {
+        if (isHour && v >= 1 && v <= 12) {
+          _hour12 = v;
+        } else if (!isHour && v >= 0 && v <= 59) {
+          _minute = v;
+        }
+      });
+    }
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isHour ? 'Enter Hour (1–12)' : 'Enter Minute (0–59)'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final v = int.tryParse(ctrl.text.trim());
-              if (v != null) {
-                setState(() {
-                  if (isHour && v >= 1 && v <= 12) {
-                    _hour12 = v;
-                  } else if (!isHour && v >= 0 && v <= 59) {
-                    _minute = v;
-                  }
-                });
-              }
+      builder: (ctx) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (ctrl.text.isNotEmpty) {
+            ctrl.selection = TextSelection(
+              baseOffset: 0,
+              extentOffset: ctrl.text.length,
+            );
+          }
+        });
+        return AlertDialog(
+          title: Text(isHour ? 'Enter Hour (1–12)' : 'Enter Minute (0–59)'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            maxLength: 2,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(2),
+            ],
+            onSubmitted: (_) {
+              applyValue();
               Navigator.of(ctx).pop();
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryBlue,
-              foregroundColor: Colors.white,
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+            decoration: const InputDecoration(
+              counterText: '',
+              hintText: '00',
             ),
-            child: const Text('Set'),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                applyValue();
+                Navigator.of(ctx).pop();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryBlue,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Set'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -299,8 +358,17 @@ class _RecordClassPageState extends State<RecordClassPage> {
     final dueAmount = widget.summary.outstanding;
     final classesTaken = widget.summary.classesTaken;
     final startTimeStr = _formatMinutesAsTime(_startTotalMinutes);
-    final endTimeStr = _formatMinutesAsTime(_startTotalMinutes + _durationMinutes);
+    final endTimeStr =
+        _formatMinutesAsTime(_startTotalMinutes + _durationMinutes);
     final yesterdayRef = _todayRef.subtract(const Duration(days: 1));
+    final classDates = ledger.activeClasses
+        .where((c) => c.studentId == s.id)
+        .map((c) => DateTime(
+              c.dateTime.year,
+              c.dateTime.month,
+              c.dateTime.day,
+            ))
+        .toSet();
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
@@ -455,7 +523,7 @@ class _RecordClassPageState extends State<RecordClassPage> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      _buildCalendarGrid(),
+                      _buildCalendarGrid(classDates),
                       const Divider(height: 22, color: AppColors.divider),
                       Row(
                         children: [
@@ -673,11 +741,13 @@ class _RecordClassPageState extends State<RecordClassPage> {
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: AppColors.divider),
+                            borderSide:
+                                const BorderSide(color: AppColors.divider),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: AppColors.divider),
+                            borderSide:
+                                const BorderSide(color: AppColors.divider),
                           ),
                         ),
                       ),
@@ -752,15 +822,18 @@ class _RecordClassPageState extends State<RecordClassPage> {
         unselectedItemColor: AppColors.textSecondary,
         backgroundColor: Colors.white,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.access_time), label: 'History'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings_outlined), label: 'Settings'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.home_rounded), label: 'Home'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.access_time), label: 'History'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.settings_outlined), label: 'Settings'),
         ],
       ),
     );
   }
 
-  Widget _buildCalendarGrid() {
+  Widget _buildCalendarGrid(Set<DateTime> classDates) {
     const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final firstDay = DateTime(_displayedMonth.year, _displayedMonth.month, 1);
     final daysInMonth =
@@ -810,6 +883,7 @@ class _RecordClassPageState extends State<RecordClassPage> {
                           dayNum,
                         );
                         final isSelected = _isSameDay(date, _selectedDate);
+                        final hasClass = classDates.contains(date);
 
                         return GestureDetector(
                           onTap: () => setState(() => _selectedDate = date),
@@ -821,17 +895,24 @@ class _RecordClassPageState extends State<RecordClassPage> {
                                     color: AppColors.primaryBlue,
                                     shape: BoxShape.circle,
                                   )
-                                : null,
+                                : hasClass
+                                    ? const BoxDecoration(
+                                        color: AppColors.greenLight,
+                                        shape: BoxShape.circle,
+                                      )
+                                    : null,
                             child: Text(
                               '$dayNum',
                               style: TextStyle(
                                 fontSize: 13.5,
-                                fontWeight: isSelected
+                                fontWeight: isSelected || hasClass
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: isSelected
                                     ? Colors.white
-                                    : AppColors.textPrimary,
+                                    : hasClass
+                                        ? AppColors.green
+                                        : AppColors.textPrimary,
                               ),
                             ),
                           ),
@@ -973,7 +1054,8 @@ class _AlarmClockPainter extends CustomPainter {
     // 1. Two feet at bottom
     final leftFoot = RRect.fromRectAndRadius(
       Rect.fromCenter(
-        center: Offset(center.dx - outerRadius * 0.62, center.dy + outerRadius * 0.88),
+        center: Offset(
+            center.dx - outerRadius * 0.62, center.dy + outerRadius * 0.88),
         width: 11,
         height: 22,
       ),
@@ -981,7 +1063,8 @@ class _AlarmClockPainter extends CustomPainter {
     );
     final rightFoot = RRect.fromRectAndRadius(
       Rect.fromCenter(
-        center: Offset(center.dx + outerRadius * 0.62, center.dy + outerRadius * 0.88),
+        center: Offset(
+            center.dx + outerRadius * 0.62, center.dy + outerRadius * 0.88),
         width: 11,
         height: 22,
       ),
@@ -989,17 +1072,21 @@ class _AlarmClockPainter extends CustomPainter {
     );
 
     canvas.save();
-    canvas.translate(center.dx - outerRadius * 0.62, center.dy + outerRadius * 0.88);
+    canvas.translate(
+        center.dx - outerRadius * 0.62, center.dy + outerRadius * 0.88);
     canvas.rotate(0.45);
-    canvas.translate(-(center.dx - outerRadius * 0.62), -(center.dy + outerRadius * 0.88));
+    canvas.translate(
+        -(center.dx - outerRadius * 0.62), -(center.dy + outerRadius * 0.88));
     canvas.drawRRect(leftFoot, metalFill);
     canvas.drawRRect(leftFoot, outlinePaint);
     canvas.restore();
 
     canvas.save();
-    canvas.translate(center.dx + outerRadius * 0.62, center.dy + outerRadius * 0.88);
+    canvas.translate(
+        center.dx + outerRadius * 0.62, center.dy + outerRadius * 0.88);
     canvas.rotate(-0.45);
-    canvas.translate(-(center.dx + outerRadius * 0.62), -(center.dy + outerRadius * 0.88));
+    canvas.translate(
+        -(center.dx + outerRadius * 0.62), -(center.dy + outerRadius * 0.88));
     canvas.drawRRect(rightFoot, metalFill);
     canvas.drawRRect(rightFoot, outlinePaint);
     canvas.restore();
@@ -1058,8 +1145,10 @@ class _AlarmClockPainter extends CustomPainter {
       final a = (i * 6) * math.pi / 180 - math.pi / 2;
       final r1 = innerRadius - (isHour ? 10 : 6);
       final r2 = innerRadius - 3;
-      final p1 = Offset(center.dx + r1 * math.cos(a), center.dy + r1 * math.sin(a));
-      final p2 = Offset(center.dx + r2 * math.cos(a), center.dy + r2 * math.sin(a));
+      final p1 =
+          Offset(center.dx + r1 * math.cos(a), center.dy + r1 * math.sin(a));
+      final p2 =
+          Offset(center.dx + r2 * math.cos(a), center.dy + r2 * math.sin(a));
       canvas.drawLine(
         p1,
         p2,
